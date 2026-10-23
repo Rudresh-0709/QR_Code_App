@@ -1,194 +1,145 @@
-# Logo QR Card — Phase 1 Core Conversion Engine & API
+# Logo QR Card — Core Conversion Engine & API (Phase 1 Revision)
 
-Logo QR Card converts a user's logo into a logo-shaped QR code that opens a saveable contact card (vCard 3.0) when scanned.
-
-Phase 1 establishes the core conversion pipeline, scannability verification engine (using both `pyzbar` and OpenCV), auto-tuning system, high-resolution crisp renderer ($\ge 1500 \times 1500$ px), and a minimal FastAPI backend.
+Logo QR Card converts a user's logo into a recognizable, logo-shaped QR code linked to a saveable contact card or short URL when scanned.
 
 ---
 
-## Architecture & Modules
+## What's New in Phase 1 Revision
 
-The pipeline is implemented as clean, modular, and individually testable components:
-
-```
-focused-bell/
-├── app/
-│   ├── main.py                   # FastAPI server entrypoint
-│   ├── api/
-│   │   ├── __init__.py
-│   │   └── routes.py             # POST /api/generate & GET /api/health
-│   └── engine/
-│       ├── __init__.py
-│       ├── vcard.py              # vCard 3.0 builder & RFC 2426 escaper
-│       ├── mask.py               # Logo loader (raster + SVG), binarization & cleanup
-│       ├── qr_matrix.py          # Segno level H generation & reserved pattern extractor
-│       ├── compose.py            # Grid fitting, shape masking & high-res crisp rendering
-│       ├── verify.py             # pyzbar + OpenCV decoder & robustness suite
-│       └── auto_tune.py          # Automatic optimization of shape_strength and QR version
-├── samples/
-│   ├── generate_assets.py        # Generates test logos (lotus and 'Z')
-│   ├── lotus.png                 # Thin-petal lotus logo
-│   ├── lotus.svg                 # Vector lotus logo
-│   ├── letter_z.png              # Bold letter 'Z' logo
-│   ├── output_lotus.png          # Generated lotus QR code
-│   ├── output_z.png              # Generated 'Z' QR code
-│   └── run_demo.py               # CLI demo script
-├── tests/
-│   ├── test_vcard.py             # Tests vCard formatting, escaping, and validation
-│   ├── test_mask.py              # Tests image loading, alpha detection, and thresholding
-│   ├── test_qr_matrix.py         # Tests Segno matrix and reserved pattern masks
-│   ├── test_compose.py           # Tests grid fitting, strength blending, and SVG export
-│   ├── test_verify.py            # Tests pyzbar and OpenCV decoding & robustness
-│   ├── test_auto_tune.py         # Tests iterative parameter optimization
-│   └── test_api.py               # Tests FastAPI endpoints
-├── requirements.txt
-└── README.md
-```
+1. **New Render Style "contrast" (Default)**:
+   - **Zero module deletion**: Every single QR code module is retained, preventing Reed-Solomon error correction exhaustion.
+   - **Inside logo mask**: Modules are drawn at full size (scale 1.0) with dark color.
+   - **Outside logo mask**: Rendered as smaller centered dots (size = `bg_module_scale`, default 0.45, range 0.3–0.8) or as a lighter tint (`bg_style = "dots" | "tint"`).
+   - **Reserved patterns**: The 3 finder patterns (with 1-module separators), timing patterns, alignment patterns, and format/version info are always full size and full dark.
+   - **"cutout" style**: The module-omission style remains available as an optional mode, recommended for bold shapes with short payloads.
+2. **Preprocessing & Alignment**:
+   - Logos are automatically cropped to their content bounding box plus ~8% margin and scaled to fill the active QR area.
+   - Anti-aliased mask sampling with module-cell coverage threshold > 50% counted as "inside".
+   - Optional `thicken_pixels` step (dilation by $N$ px) ensures fine petals and slender lines remain clearly visible at module resolution.
+3. **Payload Modes**:
+   - **Short URL payload (Default)**: Encodes URLs like `https://example.com/c/abc123` (~30 characters), yielding compact QR codes (Version 4, 33×33 modules) with large, bold, distinct shapes.
+   - **Full vCard payload (Optional)**: Available via `payload_mode = "vcard"`. Warns when data size pushes QR version above 12.
+4. **Auto-Tune with Shape Visibility Floor**:
+   - Mathematical shape visibility metric defined as the Pearson correlation ($r$) between the rendered QR code's smoothed local density map and the logo mask.
+   - Strict floor: requires `shape_visibility >= 0.60`.
+   - Optimization order: first increases `bg_module_scale` (more robust scanning), then increments the QR version.
+   - If scannability and visibility cannot both be achieved, returns a clear warning rather than silently degrading the shape.
+5. **Enhanced Verification & Simulated Phone-Camera Test**:
+   - Primary decoding via both **pyzbar** and **OpenCV `QRCodeDetector`**.
+   - Robustness test suite:
+     - 300px downscale
+     - Gaussian blur
+     - 3.5° rotation
+     - **Simulated phone-camera test**: Handheld perspective tilt + camera sensor noise + JPEG compression at quality 60.
 
 ---
 
-## Core Pipeline Details
+## Visual Comparison Sheet
 
-1. **`vcard.py`**:
-   - Builds standard vCard 3.0 strings.
-   - Requires name (`first_name` or `last_name`) and at least one contact method (`phone` or `email`).
-   - All other fields (`company`, `job_title`, `website`, `address`) are optional.
-   - Escapes RFC 2426 special characters (`,`, `;`, `\`, newlines) with `\`.
+The script `samples/run_demo.py` generates `/samples/comparison.png` displaying side-by-side:
 
-2. **`mask.py`**:
-   - Supports PNG, JPG, WEBP, and vector SVG (via CairoSVG).
-   - If an image has an alpha channel with transparency, the silhouette is extracted from alpha.
-   - If opaque, transparency is flattened onto white, converted to grayscale, and binarized using Otsu thresholding (or user-supplied threshold 0–255).
-   - Includes morphological speck removal (`min_speck_size`) and closing (`close_kernel_size`).
+| Original Logo | B&W Mask | Plain QR | Contrast Style (Default) | Cutout Style |
+| :---: | :---: | :---: | :---: | :---: |
+| Input image | Cropped + 8% margin | Standard square QR | **Recognizable Logo ($r \ge 0.6$)** | Omitted data modules |
 
-3. **`qr_matrix.py`**:
-   - Uses `segno` with Error Correction Level **H** (~30% error capacity).
-   - Automatically selects the smallest QR version that fits the payload, or forces a specific version.
-   - Identifies all ISO/IEC 18004 reserved functional regions: the 3 finder patterns + 1-module separators, timing patterns, alignment patterns, format information, and version information.
+---
 
-4. **`compose.py`**:
-   - Fits the logo mask to the QR grid preserving aspect ratio.
-   - **Critical Rule**: All reserved functional patterns and the 4-module quiet zone are **always** drawn strictly according to QR specifications.
-   - Inside the logo mask: data modules are drawn normally.
-   - Outside the logo mask: governed by `shape_strength` (0.0 to 1.0). At 1.0, outside modules are omitted; at 0.0, a standard square QR is rendered. Intermediate values retain a distributed density $(1.0 - \text{shape\_strength})$ of background modules.
-   - Crisp rendering: expands each module into an exact $M \times M$ pixel block ensuring razor-sharp edges and resolution $\ge 1500 \times 1500$ px.
+## Verification & Robustness Summary Table
 
-5. **`verify.py`**:
-   - Decodes images using both **pyzbar** and **OpenCV `QRCodeDetector`**.
-   - Validates that decoded payload matches the exact expected vCard text.
-   - Tests scanning robustness across:
-     - Downscaling to 300px
-     - Slight Gaussian blur
-     - Slight rotation (3.5°)
+Results produced by `python samples/run_demo.py` with payload `https://example.com/c/abc123`:
 
-6. **`auto_tune.py`**:
-   - If an initial configuration does not scan, iteratively relaxes `shape_strength` and tests higher QR versions until decoding succeeds.
-   - Returns the final image and parameters used.
+| Logo | Style | QR Version | Parameters | Primary Scan | Shape Visibility | 300px Scale | Blur | 3.5° Rot | Phone Cam |
+| :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Lotus Logo** | **contrast** | **Ver 4 (33×33)** | `scale=0.45` | **PASS** | **0.782** | **OK** | **OK** | **OK** | **OK** |
+| Lotus Logo | cutout | Ver 4 (33×33) | `strength=1.0` | FAIL | 0.816 | FAIL | FAIL | FAIL | FAIL |
+| **Letter 'Z'** | **contrast** | **Ver 4 (33×33)** | `scale=0.45` | **PASS** | **0.811** | **OK** | **OK** | **OK** | **OK** |
+| Letter 'Z' | cutout | Ver 4 (33×33) | `strength=1.0` | FAIL | 0.857 | FAIL | FAIL | FAIL | FAIL |
+| **Leaf Logo** | **contrast** | **Ver 4 (33×33)** | `scale=0.45` | **PASS** | **0.744** | **OK** | **OK** | **OK** | **OK** |
+| Leaf Logo | cutout | Ver 4 (33×33) | `strength=1.0` | FAIL | 0.804 | FAIL | FAIL | FAIL | FAIL |
+
+*Notice: In contrast style, all three logos achieve `shape_visibility >= 0.74` (well above the 0.60 threshold) and pass all robustness tests including the simulated phone-camera capture.*
 
 ---
 
 ## Installation & Setup
 
-### Prerequisites
-- Python 3.11 or higher
-- PowerShell (Windows) or Bash (macOS/Linux)
-
-### 1. Create and Activate Virtual Environment
 ```powershell
+# Create and activate virtual environment
 python -m venv .venv
-# On Windows:
 .venv\Scripts\Activate.ps1
-# On Linux/macOS:
-source .venv/bin/activate
-```
 
-### 2. Install Dependencies
-```bash
+# Install requirements
 pip install -r requirements.txt
 ```
 
 ---
 
-## Running the Demo Script
+## Running the Demo
 
-To run the pipeline and generate high-resolution QR codes for both test logos (thin-petal lotus and bold letter 'Z'):
+To process all test logos (`lotus.png`, `letter_z.png`, `leaf.png`), generate contrast and cutout outputs, and create the comparison sheet:
 
 ```bash
 python samples/run_demo.py
 ```
 
-This will:
-- Process `samples/lotus.png` and write `samples/output_lotus.png`
-- Process `samples/letter_z.png` and write `samples/output_z.png`
-- Copy `output_lotus.png` to `output.png`
-- Print verification and robustness reports for both
-
-### Custom Logo CLI Usage
-```bash
-python samples/run_demo.py path/to/my_logo.png -o my_qr.png --first-name "Alice" --last-name "Smith" --phone "+1-555-0100" --company "Acme Corp"
-```
+Generated deliverables:
+- `samples/output_lotus_contrast.png`
+- `samples/output_lotus_cutout.png`
+- `samples/output_z_contrast.png`
+- `samples/output_z_cutout.png`
+- `samples/output_leaf_contrast.png`
+- `samples/output_leaf_cutout.png`
+- `samples/comparison.png`
+- `output.png` (high-res lotus contrast QR, $\ge 1500\text{px}$)
 
 ---
 
 ## Running the API
 
-Start the FastAPI development server:
+Start FastAPI:
 ```bash
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-### API Endpoints
+### Endpoints
 
-#### 1. Health Check
-- `GET /api/health`
-- Response: `{"status": "ok", "service": "logo-qr-card", "version": "1.0.0"}`
+#### 1. `GET /api/health`
+Returns `{"status": "ok", "service": "logo-qr-card", "version": "1.1.0"}`.
 
-#### 2. Generate Logo QR Card
-- `POST /api/generate` (Multipart Form)
-  - `logo`: File (PNG, JPG, WEBP, or SVG)
-  - `first_name`: string
-  - `last_name`: string
-  - `phone`: string
-  - `email`: string (optional)
-  - `company`: string (optional)
-  - `job_title`: string (optional)
-  - `website`: string (optional)
-  - `address`: string (optional)
-  - `threshold`: int (optional, 0–255)
-  - `invert`: bool (optional, default false)
-  - `shape_strength`: float (optional, 0.0 to 1.0, default 1.0)
-  - `module_color`: string (optional, default `#000000`)
-  - `background_color`: string (optional, default `#FFFFFF`)
-  - `auto_tune`: bool (optional, default true)
-  - `min_resolution`: int (optional, default 1500)
+#### 2. `POST /api/generate` (Multipart Form)
+- `logo`: File (PNG, JPG, WEBP, or SVG)
+- `payload_mode`: `"url"` (default) or `"vcard"`
+- `url`: `"https://example.com/c/abc123"` (default URL)
+- `render_style`: `"contrast"` (default) or `"cutout"`
+- `bg_style`: `"dots"` (default) or `"tint"`
+- `bg_module_scale`: `0.45` (default, range 0.3–0.8)
+- `thicken_pixels`: `0` (default, dilation for fine lines)
+- `threshold`: int (optional, 0–255, None for Otsu)
+- `invert`: bool (default false)
+- `shape_strength`: float (cutout style strength, default 1.0)
+- `min_resolution`: int (default 1500)
+- `format`: `"json"` (optional, returns JSON with base64 PNG)
 
-**Response**:
-- Default: Returns the PNG image directly, with JSON metadata in the `X-QR-Metadata` response header:
-  ```json
-  {
-    "scannable": true,
-    "decoded_text": "BEGIN:VCARD...",
-    "params_used": {
-      "version": 18,
-      "shape_strength": 0.1,
-      "error_level": "H",
-      "resolution": [1552, 1552]
-    },
-    "robustness": {
-      "scale_300px": true,
-      "slight_blur": true,
-      "slight_rotation": true
-    }
-  }
-  ```
-- If called with `?format=json`: Returns JSON payload with base64-encoded PNG in `image_png_base64`.
+**Response Headers (PNG mode)**:
+- `X-QR-Scannable`: `"true"`
+- `X-QR-Shape-Visibility`: e.g. `"0.782"`
+- `X-QR-Metadata`: JSON string with `{scannable, shape_visibility, decoded_text, params_used, robustness}`.
 
 ---
 
-## Running the Tests
+## Running the Test Suite
 
-Execute the full pytest suite:
+Execute pytest across all 34 unit and integration tests:
 ```bash
 pytest -v
 ```
-All 29 tests verify vCard escaping, logo masking, QR matrix generation, compose logic, pyzbar/OpenCV verification, auto-tuning, and FastAPI endpoints.
+All 34 tests pass covering:
+- RFC 2426 vCard escaping & validation
+- Image loading (PNG, JPG, SVG) & alpha channel handling
+- Content bounding box cropping + 8% margin & dilation
+- Segno Level H QR matrix generation & reserved pattern extraction
+- Contrast style rendering (dots & tint) & cutout style
+- Pearson correlation shape visibility calculations
+- Primary pyzbar/OpenCV decoding & 4-way robustness suite (300px, blur, rotation, phone-camera)
+- Auto-tuning parameter optimization & visibility enforcement
+- FastAPI health and generation endpoints

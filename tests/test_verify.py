@@ -10,8 +10,7 @@ from app.engine.verify import verify_qr_image
 
 
 def test_verify_standard_qr():
-    content = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:John Doe\r\nTEL:123456\r\nEND:VCARD\r\n"
-    # Auto version fits content at level H
+    content = "https://example.com/c/abc123"
     qr = generate_qr_matrix(content, version=None, error_level="H")
     img = render_high_res_qr(qr.matrix, quiet_zone=4, min_resolution=800)
 
@@ -25,10 +24,10 @@ def test_verify_standard_qr():
     assert res.robustness.scale_300px == True
     assert res.robustness.slight_blur == True
     assert res.robustness.slight_rotation == True
+    assert res.robustness.phone_camera == True
 
 
 def test_verify_unscannable_noise():
-    # Random noise image should not scan
     noise = np.random.randint(0, 255, size=(400, 400, 3), dtype=np.uint8)
     img = Image.fromarray(noise)
 

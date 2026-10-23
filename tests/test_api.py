@@ -20,7 +20,7 @@ def test_health_endpoint():
 
 
 def test_generate_endpoint_validation_error():
-    # Missing required name and contact method
+    # When payload_mode="vcard", missing required name and contact method returns 400
     img = Image.new("RGB", (100, 100), (0, 0, 0))
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -29,14 +29,17 @@ def test_generate_endpoint_validation_error():
     response = client.post(
         "/api/generate",
         files={"logo": ("logo.png", buf, "image/png")},
-        data={"company": "Acme Inc"},
+        data={"payload_mode": "vcard", "company": "Acme Inc"},
     )
     assert response.status_code == 400
     assert "vCard requires a name" in response.json()["detail"]
 
 
-def test_generate_endpoint_png_output():
-    img = Image.new("RGBA", (100, 100), (0, 0, 0, 255))
+def test_generate_endpoint_default_url_png():
+    img = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    from PIL import ImageDraw
+    draw = ImageDraw.Draw(img)
+    draw.ellipse([20, 20, 80, 80], fill=(0, 0, 0, 255))
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     buf.seek(0)
@@ -45,10 +48,8 @@ def test_generate_endpoint_png_output():
         "/api/generate",
         files={"logo": ("logo.png", buf, "image/png")},
         data={
-            "first_name": "Diana",
-            "last_name": "Prince",
-            "phone": "+1-555-7777",
-            "company": "Themyscira Corp",
+            "payload_mode": "url",
+            "url": "https://example.com/c/abc123",
             "min_resolution": "800",
         },
     )
@@ -57,14 +58,16 @@ def test_generate_endpoint_png_output():
     assert response.headers["content-type"] == "image/png"
     assert "x-qr-scannable" in response.headers
     assert response.headers["x-qr-scannable"] == "true"
+    assert "x-qr-shape-visibility" in response.headers
     assert "x-qr-metadata" in response.headers
 
     metadata = json.loads(response.headers["x-qr-metadata"])
     assert metadata["scannable"] == True
-    assert "Diana Prince" in metadata["decoded_text"]
+    assert metadata["shape_visibility"] >= 0.60
+    assert "https://example.com/c/abc123" in metadata["decoded_text"]
 
 
-def test_generate_endpoint_json_output():
+def test_generate_endpoint_vcard_json_output():
     img = Image.new("RGBA", (100, 100), (0, 0, 0, 255))
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -74,6 +77,7 @@ def test_generate_endpoint_json_output():
         "/api/generate?format=json",
         files={"logo": ("logo.png", buf, "image/png")},
         data={
+            "payload_mode": "vcard",
             "first_name": "Bruce",
             "last_name": "Wayne",
             "email": "bruce@wayne-enterprises.com",

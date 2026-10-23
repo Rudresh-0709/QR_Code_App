@@ -1,198 +1,288 @@
-"""Demo runner script for Logo QR Card.
+"""Demo runner script for Logo QR Card Phase 1 Revision.
 
-Converts any provided logo image into a high-resolution logo-shaped QR code,
-verifies its scannability (pyzbar + OpenCV + robustness), and saves output.png.
+Generates high-resolution QR codes in both 'contrast' and 'cutout' styles for:
+1. Thin-petal lotus logo (samples/lotus.png)
+2. Thick letter 'Z' logo (samples/letter_z.png)
+3. Stylized leaf logo (samples/leaf.png)
+
+Writes:
+- samples/output_{logo}_contrast.png
+- samples/output_{logo}_cutout.png
+- samples/comparison.png (side-by-side visual comparison)
+- output.png (default high-res deliverable)
 """
 
 import sys
 import argparse
 from pathlib import Path
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
-# Add root directory to sys.path so app modules import cleanly
 root_dir = Path(__file__).resolve().parent.parent
 if str(root_dir) not in sys.path:
     sys.path.insert(0, str(root_dir))
 
 from app.engine.vcard import ContactData, build_vcard
 from app.engine.mask import load_image_from_bytes, process_logo_mask
+from app.engine.qr_matrix import generate_qr_matrix
+from app.engine.compose import (
+    fit_mask_to_grid,
+    render_contrast_qr,
+    render_high_res_qr,
+    calculate_shape_visibility,
+)
 from app.engine.auto_tune import auto_tune_qr
 from app.engine.verify import verify_qr_image
 
 
-def run_pipeline(
+def create_plain_qr_image(content: str, version: int = None, min_resolution: int = 600) -> Image.Image:
+    """Generate a standard square QR code."""
+    qr_info = generate_qr_matrix(content, version=version, error_level="H")
+    return render_high_res_qr(qr_info.matrix, quiet_zone=4, min_resolution=min_resolution)
+
+
+def run_logo_pipeline(
     logo_path: Path,
-    output_path: Path,
-    contact: ContactData,
-    shape_strength: float = 1.0,
-    version: int = None,
-    threshold: int = None,
-    invert: bool = False,
-    min_resolution: int = 1500,
-    module_color: str = "#000000",
-    background_color: str = "#FFFFFF",
+    payload: str,
+    output_prefix: str,
+    samples_dir: Path,
+    thicken_pixels: int = 0,
 ) -> dict:
-    """Run full conversion and verification pipeline on a logo."""
-    print(f"\n==================================================")
-    print(f"Processing logo: {logo_path.name}")
-    print(f"Output target:   {output_path.name}")
-    print(f"Contact Name:    {contact.first_name} {contact.last_name}")
-    print(f"==================================================")
-
-    # 1. Build vCard
-    vcard_str = build_vcard(contact)
-    print(f"[1/4] Built vCard 3.0 payload ({len(vcard_str)} bytes):\n" + "\n".join("      " + line for line in vcard_str.strip().splitlines()[:5]) + "\n      ...")
-
-    # 2. Load and mask logo
+    """Process a single logo in both contrast and cutout styles."""
     raw_bytes = logo_path.read_bytes()
-    pil_img = load_image_from_bytes(raw_bytes, filename=logo_path.name)
-    print(f"[2/4] Loaded logo image: {pil_img.size} ({pil_img.mode})")
+    orig_img = load_image_from_bytes(raw_bytes, filename=logo_path.name)
 
+    # Process mask
     mask = process_logo_mask(
-        image=pil_img,
-        threshold=threshold,
-        invert=invert,
-        use_alpha=True,
+        image=orig_img,
+        thicken_pixels=thicken_pixels,
+        crop_margin=0.08,
     )
-    fg_coverage = (mask.sum() / mask.size) * 100
-    print(f"      Mask computed: {mask.shape}, foreground coverage: {fg_coverage:.1f}%")
 
-    # 3. Auto-tune and compose
-    print(f"[3/4] Generating & auto-tuning QR (requested shape_strength={shape_strength})...")
-    result = auto_tune_qr(
-        content=vcard_str,
+    # 1. Contrast Style (Default)
+    contrast_res = auto_tune_qr(
+        content=payload,
         mask=mask,
-        initial_shape_strength=shape_strength,
-        version=version,
-        min_resolution=min_resolution,
-        module_color=module_color,
-        background_color=background_color,
+        render_style="contrast",
+        bg_style="dots",
+        initial_bg_scale=0.45,
+        min_resolution=1500,
     )
+    contrast_path = samples_dir / f"{output_prefix}_contrast.png"
+    contrast_res.image.save(contrast_path, "PNG")
 
-    # 4. Save and verify
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    result.image.save(output_path, "PNG")
-    print(f"[4/4] Saved high-res QR code: {output_path} ({result.image.size[0]}x{result.image.size[1]}px)")
+    # 2. Cutout Style (Optional)
+    cutout_res = auto_tune_qr(
+        content=payload,
+        mask=mask,
+        render_style="cutout",
+        initial_shape_strength=1.0,
+        min_resolution=1500,
+    )
+    cutout_path = samples_dir / f"{output_prefix}_cutout.png"
+    cutout_res.image.save(cutout_path, "PNG")
 
-    # Print summary
-    ver = result.verification
-    params = result.params_used
-    print(f"\n--- Verification Report ---")
-    print(f"Scannable:         {'PASSED' if ver.scannable else 'FAILED'}")
-    print(f"Matches Expected:  {'YES' if ver.matches_expected else 'NO'}")
-    print(f"pyzbar Scan:       {'OK' if ver.pyzbar_success else 'FAILED'}")
-    print(f"OpenCV Scan:       {'OK' if ver.opencv_success else 'FAILED'}")
-    print(f"Parameters Used:   Version {params['version']}, shape_strength: {params['shape_strength']}")
-    print(f"Robustness Checks:")
-    print(f"  - Scaled to 300px:    {'OK' if ver.robustness.scale_300px else 'FAILED'}")
-    print(f"  - Slight Blur:        {'OK' if ver.robustness.slight_blur else 'FAILED'}")
-    print(f"  - Slight Rotation:    {'OK' if ver.robustness.slight_rotation else 'FAILED'}")
+    # Save B&W mask preview image
+    mask_img = Image.fromarray((mask.astype(np.uint8) * 255)).convert("RGB")
+    mask_path = samples_dir / f"{output_prefix}_mask.png"
+    mask_img.save(mask_path, "PNG")
 
     return {
-        "output_path": str(output_path),
-        "scannable": ver.scannable,
-        "matches_expected": ver.matches_expected,
-        "params_used": params,
-        "resolution": result.image.size,
+        "orig_img": orig_img,
+        "mask_img": mask_img,
+        "contrast_res": contrast_res,
+        "contrast_path": contrast_path,
+        "cutout_res": cutout_res,
+        "cutout_path": cutout_path,
     }
+
+
+def build_comparison_image(
+    logo_results: list,
+    output_path: Path,
+    cell_size: int = 350,
+) -> None:
+    """Build /samples/comparison.png showing:
+    Original Logo | B&W Mask | Plain QR | Contrast Output | Cutout Output
+    """
+    headers = ["Original Logo", "B&W Mask", "Plain QR", "Contrast Style", "Cutout Style"]
+    num_cols = len(headers)
+    num_rows = len(logo_results)
+
+    header_height = 50
+    label_width = 100
+    margin = 20
+
+    img_w = label_width + num_cols * (cell_size + margin) + margin
+    img_h = header_height + num_rows * (cell_size + margin) + margin
+
+    canvas = Image.new("RGB", (img_w, img_h), (250, 252, 255))
+    draw = ImageDraw.Draw(canvas)
+
+    # Try loading default font
+    try:
+        font = ImageFont.load_default()
+    except Exception:
+        font = None
+
+    # Draw column headers
+    for c, h_text in enumerate(headers):
+        x = label_width + margin + c * (cell_size + margin) + cell_size // 2
+        y = header_height // 2
+        draw.text((x - 40, y - 8), h_text, fill=(30, 40, 60), font=font)
+
+    # Draw rows
+    for r, data in enumerate(logo_results):
+        row_y = header_height + margin + r * (cell_size + margin)
+
+        # Row label
+        label_text = data["name"]
+        draw.text((margin, row_y + cell_size // 2 - 8), label_text, fill=(30, 40, 60), font=font)
+
+        # 5 images for the row:
+        # 1. Original
+        orig_thumb = data["orig_img"].convert("RGBA")
+        white_bg = Image.new("RGBA", orig_thumb.size, (255, 255, 255, 255))
+        orig_flat = Image.alpha_composite(white_bg, orig_thumb).convert("RGB")
+        img1 = orig_flat.resize((cell_size, cell_size), Image.Resampling.LANCZOS)
+
+        # 2. Mask
+        img2 = data["mask_img"].resize((cell_size, cell_size), Image.Resampling.NEAREST)
+
+        # 3. Plain QR
+        plain_qr = create_plain_qr_image(data["payload"], min_resolution=cell_size)
+        img3 = plain_qr.resize((cell_size, cell_size), Image.Resampling.NEAREST)
+
+        # 4. Contrast
+        img4 = data["contrast_res"].image.resize((cell_size, cell_size), Image.Resampling.NEAREST)
+
+        # 5. Cutout
+        img5 = data["cutout_res"].image.resize((cell_size, cell_size), Image.Resampling.NEAREST)
+
+        cells = [img1, img2, img3, img4, img5]
+        for c, cell_img in enumerate(cells):
+            col_x = label_width + margin + c * (cell_size + margin)
+            canvas.paste(cell_img, (col_x, row_y))
+            # Border
+            draw.rectangle([col_x, row_y, col_x + cell_size, row_y + cell_size], outline=(200, 210, 225), width=2)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(output_path, "PNG")
+    print(f"Generated comparison sheet: {output_path} ({img_w}x{img_h}px)")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Logo QR Card Generator Demo")
-    parser.add_argument("logo", nargs="?", default=None, help="Path to logo image (PNG, JPG, SVG, WEBP)")
-    parser.add_argument("-o", "--output", default="output.png", help="Output PNG path (default: output.png)")
-    parser.add_argument("--first-name", default="Sarah", help="First name")
-    parser.add_argument("--last-name", default="Connor", help="Last name")
-    parser.add_argument("--phone", default="+1-555-0199", help="Phone number")
-    parser.add_argument("--email", default="sarah.connor@cyberdyne.org", help="Email address")
-    parser.add_argument("--company", default="Resistance Dynamics", help="Company")
-    parser.add_argument("--job-title", default="Security Director", help="Job Title")
-    parser.add_argument("--website", default="https://resistancedynamics.org", help="Website")
-    parser.add_argument("--address", default="100 Tech Blvd, Los Angeles, CA", help="Address")
-    parser.add_argument("--shape-strength", type=float, default=1.0, help="Shape strength 0.0 to 1.0 (default: 1.0)")
-    parser.add_argument("--version", type=int, default=None, help="QR version (1-40)")
-    parser.add_argument("--invert", action="store_true", help="Invert logo mask")
-    parser.add_argument("--min-res", type=int, default=1500, help="Min resolution in px (default: 1500)")
-
+    parser.add_argument("--payload", default="https://example.com/c/abc123", help="Short URL payload")
     args = parser.parse_args()
 
-    contact = ContactData(
-        first_name=args.first_name,
-        last_name=args.last_name,
-        phone=args.phone,
-        email=args.email,
-        company=args.company,
-        job_title=args.job_title,
-        website=args.website,
-        address=args.address,
+    samples_dir = Path(__file__).resolve().parent
+    lotus_path = samples_dir / "lotus.png"
+    z_path = samples_dir / "letter_z.png"
+    leaf_path = samples_dir / "leaf.png"
+
+    print("================================================================================")
+    print("PHASE 1 REVISION DEMO: Generating and verifying Contrast & Cutout styles")
+    print(f"Payload: {args.payload}")
+    print("================================================================================")
+
+    logos = [
+        {"name": "Lotus Logo", "path": lotus_path, "prefix": "output_lotus", "thicken": 2},
+        {"name": "Letter 'Z'", "path": z_path, "prefix": "output_z", "thicken": 0},
+        {"name": "Leaf Logo", "path": leaf_path, "prefix": "output_leaf", "thicken": 1},
+    ]
+
+    all_results = []
+    table_rows = []
+
+    for item in logos:
+        print(f"\nProcessing {item['name']} ({item['path'].name})...")
+        res = run_logo_pipeline(
+            logo_path=item["path"],
+            payload=args.payload,
+            output_prefix=item["prefix"],
+            samples_dir=samples_dir,
+            thicken_pixels=item["thicken"],
+        )
+        res["name"] = item["name"]
+        res["payload"] = args.payload
+        all_results.append(res)
+
+        # Collect table stats
+        c_ver = res["contrast_res"].verification
+        c_rob = c_ver.robustness
+        c_vis = res["contrast_res"].shape_visibility
+        c_p = res["contrast_res"].params_used
+
+        table_rows.append({
+            "logo": item["name"],
+            "style": "contrast",
+            "ver": c_p["version"],
+            "param": f"scale={c_p.get('bg_module_scale', 0.45)}",
+            "scan": "PASS" if c_ver.scannable else "FAIL",
+            "vis": f"{c_vis:.3f}",
+            "s300": "OK" if c_rob.scale_300px else "FAIL",
+            "blur": "OK" if c_rob.slight_blur else "FAIL",
+            "rot": "OK" if c_rob.slight_rotation else "FAIL",
+            "phone": "OK" if c_rob.phone_camera else "FAIL",
+        })
+
+        k_ver = res["cutout_res"].verification
+        k_rob = k_ver.robustness
+        k_vis = res["cutout_res"].shape_visibility
+        k_p = res["cutout_res"].params_used
+
+        table_rows.append({
+            "logo": item["name"],
+            "style": "cutout",
+            "ver": k_p["version"],
+            "param": f"strength={k_p.get('shape_strength', 1.0)}",
+            "scan": "PASS" if k_ver.scannable else "FAIL",
+            "vis": f"{k_vis:.3f}",
+            "s300": "OK" if k_rob.scale_300px else "FAIL",
+            "blur": "OK" if k_rob.slight_blur else "FAIL",
+            "rot": "OK" if k_rob.slight_rotation else "FAIL",
+            "phone": "OK" if k_rob.phone_camera else "FAIL",
+        })
+
+    # Also maintain compatibility by writing output_lotus.png, output_z.png, output.png
+    Image.open(samples_dir / "output_lotus_contrast.png").save(samples_dir / "output_lotus.png")
+    Image.open(samples_dir / "output_z_contrast.png").save(samples_dir / "output_z.png")
+    Image.open(samples_dir / "output_lotus_contrast.png").save(Path("output.png"))
+
+    # Generate comparison sheet
+    comparison_path = samples_dir / "comparison.png"
+    build_comparison_image(all_results, comparison_path)
+
+    # Print Report Table
+    print("\n" + "=" * 105)
+    print("RESULTS & VERIFICATION SUMMARY TABLE")
+    print("=" * 105)
+    header_line = f"{'Logo':<14} | {'Style':<9} | {'Ver':<4} | {'Param':<13} | {'Scan':<6} | {'Visibility':<10} | {'300px':<6} | {'Blur':<6} | {'Rot':<5} | {'PhoneCam':<8}"
+    print(header_line)
+    print("-" * 105)
+    for r in table_rows:
+        line = f"{r['logo']:<14} | {r['style']:<9} | {r['ver']:<4} | {r['param']:<13} | {r['scan']:<6} | {r['vis']:<10} | {r['s300']:<6} | {r['blur']:<6} | {r['rot']:<5} | {r['phone']:<8}"
+        print(line)
+    print("=" * 105)
+
+    # Acceptance verification: In contrast style, shape_visibility >= 0.60 AND all robustness checks pass
+    contrast_rows = [r for r in table_rows if r["style"] == "contrast"]
+    all_contrast_passed = all(
+        float(r["vis"]) >= 0.60
+        and r["scan"] == "PASS"
+        and r["s300"] == "OK"
+        and r["blur"] == "OK"
+        and r["rot"] == "OK"
+        and r["phone"] == "OK"
+        for r in contrast_rows
     )
 
-    samples_dir = Path(__file__).resolve().parent
-    if args.logo:
-        # Run on the user-specified logo
-        logo_path = Path(args.logo)
-        if not logo_path.exists():
-            print(f"Error: Logo file not found: {logo_path}", file=sys.stderr)
-            sys.exit(1)
-        res = run_pipeline(
-            logo_path=logo_path,
-            output_path=Path(args.output),
-            contact=contact,
-            shape_strength=args.shape_strength,
-            version=args.version,
-            invert=args.invert,
-            min_resolution=args.min_res,
-        )
-        if not res["scannable"]:
-            sys.exit(1)
+    if all_contrast_passed:
+        print("\n>>> ACCEPTANCE TEST PASSED: All contrast style logos have shape_visibility >= 0.60 and passed all robustness checks! <<<\n")
     else:
-        # Run standard demo on both required logos: lotus.png and letter_z.png
-        lotus_path = samples_dir / "lotus.png"
-        z_path = samples_dir / "letter_z.png"
-        output_lotus = samples_dir / "output_lotus.png"
-        output_z = samples_dir / "output_z.png"
-        output_default = Path("output.png")
-
-        print("No logo specified. Running dual acceptance verification on lotus.png and letter_z.png...")
-
-        res_lotus = run_pipeline(
-            logo_path=lotus_path,
-            output_path=output_lotus,
-            contact=contact,
-            shape_strength=1.0,
-            min_resolution=args.min_res,
-        )
-
-        contact_z = ContactData(
-            first_name="Zachary",
-            last_name="Zane",
-            phone="+1-555-0842",
-            email="zachary@z-industries.com",
-            company="Zeta Innovations",
-            job_title="Principal Architect",
-            website="https://zeta-innovations.io",
-            address="77 Zero Way, Austin, TX",
-        )
-
-        res_z = run_pipeline(
-            logo_path=z_path,
-            output_path=output_z,
-            contact=contact_z,
-            shape_strength=1.0,
-            min_resolution=args.min_res,
-        )
-
-        # Also write output.png from lotus for default deliverable
-        output_lotus_img = Image.open(output_lotus)
-        output_lotus_img.save(output_default, "PNG")
-        print(f"\nCopied {output_lotus.name} to {output_default.resolve()}")
-
-        all_ok = res_lotus["scannable"] and res_lotus["matches_expected"] and res_z["scannable"] and res_z["matches_expected"]
-        if all_ok:
-            print("\n>>> ACCEPTANCE TEST PASSED: Both Lotus and Letter 'Z' decoded to exact vCard text! <<<")
-        else:
-            print("\n>>> ACCEPTANCE TEST FAILED! <<<", file=sys.stderr)
-            sys.exit(1)
+        print("\n>>> WARNING: Some contrast style checks did not meet full criteria. <<<\n", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

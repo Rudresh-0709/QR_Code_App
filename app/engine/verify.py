@@ -1,5 +1,6 @@
 """Module for verifying QR scannability using pyzbar and OpenCV QRCodeDetector,
-including robustness testing against downscaling, blurring, and rotation.
+including robustness testing against downscaling, blurring, rotation,
+and simulated phone-camera captures (perspective warp + sensor noise + JPEG compression).
 """
 
 from dataclasses import dataclass, field
@@ -15,12 +16,14 @@ class RobustnessReport:
     scale_300px: bool = False
     slight_blur: bool = False
     slight_rotation: bool = False
+    phone_camera: bool = False
 
     def to_dict(self) -> Dict[str, bool]:
         return {
             "scale_300px": self.scale_300px,
             "slight_blur": self.slight_blur,
             "slight_rotation": self.slight_rotation,
+            "phone_camera": self.phone_camera,
         }
 
 
@@ -71,7 +74,7 @@ def _decode_single(image_bgr: np.ndarray) -> Tuple_Text_Success:
             if not text:
                 text = cv_text
         else:
-            # Try multi-detector fallback
+            # Multi-detector fallback
             ret, info, _, _ = detector.detectAndDecodeMulti(image_bgr)
             if ret and info and info[0]:
                 opencv_ok = True
@@ -93,7 +96,7 @@ def verify_qr_image(
     Args:
         image: PIL Image or numpy BGR/RGB array.
         expected_text: Optional string to verify that decoded text matches exactly.
-        test_robustness: If True, tests scaling to 300px, slight blur, and rotation.
+        test_robustness: If True, tests 300px scale, blur, rotation, and simulated phone camera.
 
     Returns:
         VerificationResult with scan results and robustness breakdown.
@@ -118,7 +121,6 @@ def verify_qr_image(
     matches = True
     if expected_text is not None:
         if scannable:
-            # Normalize whitespace/linebreaks for robust comparison
             norm_decoded = decoded_text.replace("\r\n", "\n").strip()
             norm_expected = expected_text.replace("\r\n", "\n").strip()
             matches = norm_decoded == norm_expected
@@ -145,6 +147,31 @@ def verify_qr_image(
         rotated = cv2.warpAffine(img_bgr, rot_mat, (w, h), borderValue=(255, 255, 255))
         _, pz_r, cv_r = _decode_single(rotated)
         robustness.slight_rotation = pz_r or cv_r
+
+        # 4. Simulated phone-camera test (perspective warp + sensor noise + JPEG compression quality 60)
+        try:
+            src = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+            dst = np.float32([
+                [0.03 * w, 0.04 * h],
+                [0.97 * w, 0.02 * h],
+                [0.95 * w, 0.96 * h],
+                [0.05 * w, 0.98 * h],
+            ])
+            p_mat = cv2.getPerspectiveTransform(src, dst)
+            warped = cv2.warpPerspective(img_bgr, p_mat, (w, h), borderValue=(255, 255, 255))
+
+            # Camera noise
+            noise = np.random.normal(0, 6, warped.shape).astype(np.float32)
+            noisy = np.clip(warped.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+
+            # JPEG compression at quality 60
+            _, enc_jpg = cv2.imencode(".jpg", noisy, [int(cv2.IMWRITE_JPEG_QUALITY), 60])
+            phone_cam_img = cv2.imdecode(enc_jpg, cv2.IMREAD_COLOR)
+
+            _, pz_p, cv_p = _decode_single(phone_cam_img)
+            robustness.phone_camera = pz_p or cv_p
+        except Exception:
+            robustness.phone_camera = False
 
     return VerificationResult(
         scannable=scannable and matches,
