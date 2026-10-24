@@ -1,0 +1,83 @@
+{
+  "payload": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:;9876543210;;;\r\nFN:9876543210\r\nTEL;TYPE=CELL:9876543210\r\nEND:VCARD",
+  "output_size": [
+    1200,
+    887
+  ],
+  "qr_version": 9,
+  "error_correction": "H",
+  "mode": "seamless_tiled_fill",
+  "quiet_zone_modules": 0,
+  "render_style": "rounded",
+  "qr_rounding": 0.18,
+  "antialias": true,
+  "antialias_scale": 8,
+  "edge_smoothing": true,
+  "mask_upscale_factor": 4,
+  "gradient_enabled": true,
+  "gradient_colors": [
+    "#A71550",
+    "#145A3A"
+  ],
+  "gradient_background_colors": [
+    "#FFF0F6",
+    "#EDF7EF"
+  ],
+  "region_color_mode": "vertical_gradient",
+  "qr_sizes_px": [
+    212
+  ],
+  "module_sizes_px": [
+    4
+  ],
+  "size_distribution": {
+    "212px": 28
+  },
+  "qr_count": 28,
+  "complete_tile_count": 6,
+  "partial_tile_count": 22,
+  "tile_size_px": 212,
+  "module_px": 4,
+  "horizontal_spacing_px": 0,
+  "vertical_spacing_px": 0,
+  "row_offset_px": 0,
+  "staggered_rows": false,
+  "silhouette_area_px": 742345,
+  "packed_area_px": 742345,
+  "coverage_percent": 100.0,
+  "boundary_violations": 0,
+  "overlap_count": 0,
+  "scan_scope": "one unclipped base QR; clipped repeats are not checked independently",
+  "scan_status": "verified",
+  "scan_attempted": 1,
+  "scan_successful": 1,
+  "scan_failed": 0,
+  "decoder_names": [
+    "zxing_cpp",
+    "pyzbar",
+    "opencv"
+  ],
+  "scan_codes": [
+    {
+      "x": 0,
+      "y": 0,
+      "size_px": 244,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    }
+  ],
+  "decorative_fill_enabled": false,
+  "decorative_fill_pixels": 0,
+  "decorative_fill_coverage_percent": 0.0,
+  "limitations": [
+    "22 repeated QR tile(s) are clipped by the canvas or logo silhouette; this is intentional."
+  ],
+  "outputs": {
+    "png": "samples\\multi_qr_shape_lotus_vcard_9876543210.png",
+    "debug_png": "samples\\multi_qr_shape_lotus_vcard_9876543210_debug.png"
+  }
+}

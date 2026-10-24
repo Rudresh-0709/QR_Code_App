@@ -21,6 +21,21 @@ app.add_middleware(
 
 app.include_router(router)
 
+try:
+    from app.multi_qr_shape.api import router as shape_router, multi_router
+    app.include_router(shape_router)
+    app.include_router(multi_router)
+except ImportError:
+    pass
+
+from pathlib import Path
+from starlette.staticfiles import StaticFiles
+
+_frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if _frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=str(_frontend_dist), html=True), name="frontend")
+
+
 
 if __name__ == "__main__":
     import uvicorn

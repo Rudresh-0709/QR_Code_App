@@ -1,0 +1,61 @@
+{
+  "note": "V6 task changes to these existing files are authorized by the user request. Initial and current hashes are recorded; app/engine/art.py remains actively edited during validation.",
+  "actively_edited": [
+    "app/engine/art.py",
+    "app/main.py"
+  ],
+  "files": {
+    "app/engine/art.py": {
+      "initial_sha256": "98a69c279b4efcabf943026d5aae850a4025fc807558beac657344955d568912",
+      "observed_sha256": "f7f434aef8e51047eb9df95a1a142d2e101f09b18f84691d497d4dee43a755d4"
+    },
+    "samples/run_v6_feasibility.py": {
+      "initial_sha256": "d9d13c629b15403175bb6ce418b7bf290dca4ee52222a71139a7e829be09a6d2",
+      "observed_sha256": "90c9ae19be8606d8f7003a8cc69da99999f5ed5fdeb6185b194b2185d55ecfc0"
+    },
+    "samples/v6_feasibility_curve.csv": {
+      "initial_sha256": "792b8e54071a47256754d1f584dedf8d234db5def560b5315d7879edfded0f98",
+      "observed_sha256": "72e9d274572a7ad2b74e312f66a8dc4330f42422332dd4b2bb41caebb2385e32"
+    },
+    "samples/phone_tests/v28_a_none.png": {
+      "initial_sha256": "70bf5aadc62f040de9ac37a0054207ba629a7feaf4d962e6098ed12b9fa68990",
+      "observed_sha256": "9481f69108e3e6a93abb8fc98792c36f385200e33872ba8d2aebe72319c50a7c"
+    },
+    "samples/phone_tests/v28_b_br_alignment.png": {
+      "initial_sha256": "8d2b6111e623bea3554dbf7cc11845e55262b15c27056e88c9ec34dfd5b1c0ed",
+      "observed_sha256": "794eff1d9292262a7edd425b70aff1e94a04831c261633d23476383458068bb9"
+    },
+    "samples/phone_tests/v28_c_timing.png": {
+      "initial_sha256": "952f1aadfc0c4cba7570cf75ea8c9622f18b6986b9be732c19d19df926edea37",
+      "observed_sha256": "eef3d1ccc6c591f242f7bc0f7e570b72525d9f38266c90b513f3bb782b3f5c1f"
+    },
+    "samples/phone_tests/v28_d_both.png": {
+      "initial_sha256": "fd0617a429ba9192ee22ff28a3ba4a7352836f274e243ebdfb4176e27429841e",
+      "observed_sha256": "838b9a852b73e2162366fadd41112268870b2dbe10403ce6147b3fe2fedd9b16"
+    },
+    "tests/test_art.py": {
+      "initial_sha256": "0b2b787f9d89fb2f730de4fe00a22b3b6edc4008c7ef35884b122c5e7c678621",
+      "observed_sha256": "ef85e5c0f6ab3b4c1720e3795dac80c411bb169e0a90e993358bd6aee363959a"
+    },
+    "README.md": {
+      "initial_sha256": "c60525d61730e8bd7e44f0de00de6ab2342efd24215b0810955705e1ba96d021",
+      "observed_sha256": "0f480f9e540b5828414eda28244280cd687f1e599da728bdd2bb992c2e4f1a7d"
+    },
+    "app/api/routes.py": {
+      "initial_sha256": "e263c47fd2ae62437b78bdcc760802af38d49153457fbad1e2f16eaf079510a1",
+      "observed_sha256": "1d91dc359faaab29ca525ea215a4d7c3dc95808cb36229e0984a1d94c4d49831"
+    },
+    "app/engine/auto_tune.py": {
+      "initial_sha256": "c90032b520108c9e9c8b6dc60b6e1896bd8b6d16e6ab4af328a48ef926f2c641",
+      "observed_sha256": "7a12e2597f7b6738bb50c6f072db0f4987a8fdce410d6cc0288a781669277d54"
+    },
+    "app/engine/qr_matrix.py": {
+      "initial_sha256": "18deb264b091c731908a90581bda40c5ec944bd57f70b5738c0d088534178077",
+      "observed_sha256": "43c8d93c7b55da19b0f5ca6f9f21492e76de212f033a1ddb9a88ba577b5d6482"
+    },
+    "tests/test_qr_matrix.py": {
+      "initial_sha256": "0e7303264f4593732bb11adef6355a84fb77f2a768326f4a30e25a9d0f8e793a",
+      "observed_sha256": "366de27fb23e5e5861bd1f993aa90c138e17af9a408b87a02e31f1d25b3b370d"
+    }
+  }
+}

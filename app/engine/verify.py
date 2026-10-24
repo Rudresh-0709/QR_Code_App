@@ -9,21 +9,30 @@ import numpy as np
 from PIL import Image
 import cv2
 from pyzbar.pyzbar import decode as pyzbar_decode
+try:
+    import zxingcpp
+except ImportError:  # Allows source installs before optional native wheel is available.
+    zxingcpp = None
+ZXING_AVAILABLE = zxingcpp is not None
 
 
 @dataclass
 class RobustnessReport:
+    scale_600px: bool = False
     scale_300px: bool = False
     slight_blur: bool = False
     slight_rotation: bool = False
     phone_camera: bool = False
+    decoder_results: Dict[str, Dict[str, bool]] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, bool]:
+    def to_dict(self) -> Dict[str, Any]:
         return {
+            "scale_600px": self.scale_600px,
             "scale_300px": self.scale_300px,
             "slight_blur": self.slight_blur,
             "slight_rotation": self.slight_rotation,
             "phone_camera": self.phone_camera,
+            "decoder_results": self.decoder_results,
         }
 
 
@@ -33,6 +42,7 @@ class VerificationResult:
     decoded_text: str
     pyzbar_success: bool
     opencv_success: bool
+    zxing_success: bool = False
     matches_expected: bool = True
     robustness: RobustnessReport = field(default_factory=RobustnessReport)
 
@@ -42,6 +52,7 @@ class VerificationResult:
             "decoded_text": self.decoded_text,
             "pyzbar_success": self.pyzbar_success,
             "opencv_success": self.opencv_success,
+            "zxing_success": self.zxing_success,
             "matches_expected": self.matches_expected,
             "robustness": self.robustness.to_dict(),
         }
@@ -86,6 +97,53 @@ def _decode_single(image_bgr: np.ndarray) -> Tuple_Text_Success:
     return text, pyzbar_ok, opencv_ok
 
 
+def _decode_zxing(image_bgr: np.ndarray) -> str:
+    if zxingcpp is None:
+        return ""
+    try:
+        results = zxingcpp.read_barcodes(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB))
+        return results[0].text if results else ""
+    except Exception:
+        return ""
+
+
+def _decode_all(image_bgr: np.ndarray) -> Dict[str, str]:
+    found = {"pyzbar": "", "opencv": "", "zxing_cpp": _decode_zxing(image_bgr)}
+    try:
+        results = pyzbar_decode(image_bgr)
+        if results:
+            found["pyzbar"] = results[0].data.decode("utf-8", errors="replace")
+    except Exception:
+        pass
+    try:
+        detector = cv2.QRCodeDetector()
+        value, _, _ = detector.detectAndDecode(image_bgr)
+        if value:
+            found["opencv"] = value
+        else:
+            ok, values, _, _ = detector.detectAndDecodeMulti(image_bgr)
+            if ok and values and values[0]:
+                found["opencv"] = values[0]
+    except Exception:
+        pass
+    return found
+
+
+def _has_expected(texts: Dict[str, str], expected_text: Optional[str]) -> bool:
+    values = [value for value in texts.values() if value]
+    if expected_text is None:
+        return bool(values)
+    expected = expected_text.replace("\r\n", "\n").strip()
+    return any(value.replace("\r\n", "\n").strip() == expected for value in values)
+
+
+def _decoder_matches(texts: Dict[str, str], expected_text: Optional[str]) -> Dict[str, bool]:
+    if expected_text is None:
+        return {name: bool(value) for name, value in texts.items()}
+    expected = expected_text.replace("\r\n", "\n").strip()
+    return {name: bool(value) and value.replace("\r\n", "\n").strip() == expected for name, value in texts.items()}
+
+
 def verify_qr_image(
     image: Union[Image.Image, np.ndarray],
     expected_text: Optional[str] = None,
@@ -116,37 +174,58 @@ def verify_qr_image(
 
     # Primary decode
     decoded_text, pyzbar_ok, opencv_ok = _decode_single(img_bgr)
-    scannable = pyzbar_ok or opencv_ok
+    primary_texts = _decode_all(img_bgr)
+    zxing_text = primary_texts["zxing_cpp"]
+    if expected_text is not None:
+        norm_expected = expected_text.replace("\r\n", "\n").strip()
+        exact = {name: value.replace("\r\n", "\n").strip() == norm_expected for name, value in primary_texts.items()}
+        pyzbar_ok, opencv_ok, zxing_ok = exact["pyzbar"], exact["opencv"], exact["zxing_cpp"]
+        scannable = any(exact.values())
+        if scannable:
+            decoded_text = norm_expected
+    else:
+        zxing_ok = bool(zxing_text)
+        scannable = pyzbar_ok or opencv_ok or zxing_ok
 
     matches = True
     if expected_text is not None:
         if scannable:
-            norm_decoded = decoded_text.replace("\r\n", "\n").strip()
-            norm_expected = expected_text.replace("\r\n", "\n").strip()
-            matches = norm_decoded == norm_expected
+            decoded_candidates = [v for v in primary_texts.values() if v]
+            matches = any(t.replace("\r\n", "\n").strip() == expected_text.replace("\r\n", "\n").strip() for t in decoded_candidates)
         else:
             matches = False
 
     robustness = RobustnessReport()
-    if test_robustness and scannable:
+    if test_robustness:
         h, w = img_bgr.shape[:2]
 
-        # 1. Scale down to 300px
+        # 1. Scale down to 600px and 300px; require exact payload when supplied.
+        scaled600 = cv2.resize(img_bgr, (600, 600), interpolation=cv2.INTER_AREA)
+        d600 = _decode_all(scaled600)
+        r600 = _decoder_matches(d600, expected_text)
+        robustness.decoder_results["scale_600px"] = r600
+        robustness.scale_600px = any(r600.values())
         scaled = cv2.resize(img_bgr, (300, 300), interpolation=cv2.INTER_AREA)
-        _, pz_s, cv_s = _decode_single(scaled)
-        robustness.scale_300px = pz_s or cv_s
+        d300 = _decode_all(scaled)
+        r300 = _decoder_matches(d300, expected_text)
+        robustness.decoder_results["scale_300px"] = r300
+        robustness.scale_300px = any(r300.values())
 
         # 2. Slight Gaussian blur (sigma=0.8)
         blurred = cv2.GaussianBlur(img_bgr, (3, 3), 0.8)
-        _, pz_b, cv_b = _decode_single(blurred)
-        robustness.slight_blur = pz_b or cv_b
+        db = _decode_all(blurred)
+        rb = _decoder_matches(db, expected_text)
+        robustness.decoder_results["slight_blur"] = rb
+        robustness.slight_blur = any(rb.values())
 
         # 3. Slight rotation (3.5 degrees)
         center = (w // 2, h // 2)
         rot_mat = cv2.getRotationMatrix2D(center, 3.5, 1.0)
         rotated = cv2.warpAffine(img_bgr, rot_mat, (w, h), borderValue=(255, 255, 255))
-        _, pz_r, cv_r = _decode_single(rotated)
-        robustness.slight_rotation = pz_r or cv_r
+        dr = _decode_all(rotated)
+        rr = _decoder_matches(dr, expected_text)
+        robustness.decoder_results["slight_rotation"] = rr
+        robustness.slight_rotation = any(rr.values())
 
         # 4. Simulated phone-camera test (perspective warp + sensor noise + JPEG compression quality 60)
         try:
@@ -168,8 +247,10 @@ def verify_qr_image(
             _, enc_jpg = cv2.imencode(".jpg", noisy, [int(cv2.IMWRITE_JPEG_QUALITY), 60])
             phone_cam_img = cv2.imdecode(enc_jpg, cv2.IMREAD_COLOR)
 
-            _, pz_p, cv_p = _decode_single(phone_cam_img)
-            robustness.phone_camera = pz_p or cv_p
+            dp = _decode_all(phone_cam_img)
+            rp = _decoder_matches(dp, expected_text)
+            robustness.decoder_results["phone_camera"] = rp
+            robustness.phone_camera = any(rp.values())
         except Exception:
             robustness.phone_camera = False
 
@@ -178,6 +259,7 @@ def verify_qr_image(
         decoded_text=decoded_text,
         pyzbar_success=pyzbar_ok,
         opencv_success=opencv_ok,
+        zxing_success=zxing_ok,
         matches_expected=matches,
         robustness=robustness,
     )

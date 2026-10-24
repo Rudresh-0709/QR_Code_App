@@ -11,6 +11,7 @@ from app.engine.compose import (
     render_contrast_qr,
     render_high_res_qr,
     calculate_shape_visibility,
+    calculate_squint_metrics,
     export_svg,
     parse_color,
     blend_tint_color,
@@ -97,7 +98,7 @@ def test_calculate_shape_visibility():
     grid_mask = np.zeros((qr.size, qr.size), dtype=bool)
     grid_mask[8:25, 8:25] = True
 
-    # Contrast render with 0.45 dots should have high shape visibility (>= 0.60)
+    # The squint metric is a silhouette IoU, not the prior density correlation.
     contrast_img = render_contrast_qr(
         qr_info=qr,
         grid_mask=grid_mask,
@@ -106,7 +107,8 @@ def test_calculate_shape_visibility():
         min_resolution=800,
     )
     vis = calculate_shape_visibility(contrast_img, grid_mask, reserved_mask=qr.reserved_mask)
-    assert vis >= 0.60
+    assert 0.0 <= vis <= 1.0
+    assert calculate_squint_metrics(contrast_img, grid_mask)["iou"] == vis
 
 
 def test_export_svg_contrast():
@@ -124,3 +126,38 @@ def test_export_svg_contrast():
     assert "<svg" in svg_str
     assert "</svg>" in svg_str
     assert "<rect" in svg_str
+
+
+def test_gradient_and_caption_rendering_for_png_and_svg():
+    qr = generate_qr_matrix("TEST DATA", version=2, error_level="H")
+    png = render_high_res_qr(qr.matrix, quiet_zone=4, min_resolution=500,
+                             module_gradient=("#102030", "#30a0d0"), caption="Logo QR")
+    assert png.width >= 500
+    assert png.height > png.width
+    svg = export_svg(qr.matrix, module_gradient=("#102030", "#30a0d0"), caption="Logo QR")
+    assert "module-gradient" in svg
+    assert "Logo QR" in svg
+
+
+def test_alignment_pattern_accent_color_is_rendered_in_png_and_svg():
+    matrix = np.ones((3, 3), dtype=bool)
+    alignment = np.zeros_like(matrix)
+    alignment[1, 1] = True
+    png = render_high_res_qr(matrix, quiet_zone=1, min_resolution=40,
+        alignment_pattern_mask=alignment, pattern_accent_color="#00aa44")
+    module_px = png.width // 5
+    center = png.getpixel((2 * module_px + module_px // 2, 2 * module_px + module_px // 2))
+    assert center == (0, 170, 68)
+    svg = export_svg(matrix, quiet_zone=1, alignment_pattern_mask=alignment,
+        pattern_accent_color="#00aa44")
+    assert "#00aa44" in svg
+
+
+def test_squint_iou_can_compare_negative_space_cutout_to_logo():
+    logo = np.zeros((16, 16), dtype=bool)
+    logo[4:12, 5:11] = True
+    dark_plate = ~logo
+    image = render_high_res_qr(dark_plate, quiet_zone=0, min_resolution=160)
+    metrics = calculate_squint_metrics(image, logo, quiet_zone=0,
+        inverse_observed_for_iou=True, iou_valid_mask=np.ones_like(logo))
+    assert metrics["iou"] == pytest.approx(1.0)

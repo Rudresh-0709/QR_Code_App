@@ -35,3 +35,15 @@ def test_verify_unscannable_noise():
     assert res.scannable == False
     assert res.pyzbar_success == False
     assert res.opencv_success == False
+
+
+def test_robustness_checks_run_even_when_base_image_does_not_decode():
+    image = Image.new("RGB", (320, 320), "white")
+    result = verify_qr_image(image, expected_text="https://example.com/c/abc123", test_robustness=True)
+    assert not result.scannable
+    assert set(result.robustness.decoder_results) == {
+        "scale_600px", "scale_300px", "slight_blur", "slight_rotation", "phone_camera"
+    }
+    assert not any((result.robustness.scale_600px, result.robustness.scale_300px,
+                    result.robustness.slight_blur, result.robustness.slight_rotation,
+                    result.robustness.phone_camera))

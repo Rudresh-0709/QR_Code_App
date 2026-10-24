@@ -7,7 +7,7 @@
 import math
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 import svgwrite
 
 
@@ -179,6 +179,21 @@ def generate_leaf_png(output_path: Path, size: int = 800) -> None:
     img.save(output_path, "PNG")
 
 
+def generate_letter_png(output_path: Path, letter: str, size: int = 800) -> None:
+    """Generate bold N/H silhouette samples for art-engine regression checks."""
+    img = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    draw = ImageDraw.Draw(img)
+    try:
+        font = ImageFont.truetype("arialbd.ttf", 610)
+    except OSError:
+        font = ImageFont.load_default(size=610)
+    box = draw.textbbox((0, 0), letter, font=font, stroke_width=0)
+    x = (size - (box[2] - box[0])) // 2 - box[0]
+    y = (size - (box[3] - box[1])) // 2 - box[1]
+    draw.text((x, y), letter, font=font, fill=(20, 30, 60, 255))
+    img.save(output_path, "PNG")
+
+
 if __name__ == "__main__":
     out_dir = Path(__file__).parent
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -186,4 +201,6 @@ if __name__ == "__main__":
     generate_lotus_png(out_dir / "lotus.png")
     generate_letter_z_png(out_dir / "letter_z.png")
     generate_leaf_png(out_dir / "leaf.png")
+    generate_letter_png(out_dir / "letter_n.png", "N")
+    generate_letter_png(out_dir / "letter_h.png", "H")
     print("Generated sample assets in", out_dir)

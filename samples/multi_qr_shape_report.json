@@ -1,0 +1,477 @@
+{
+  "payload": "https://lotus.example",
+  "output_size": [
+    1200,
+    887
+  ],
+  "qr_version": 3,
+  "error_correction": "H",
+  "qr_sizes_px": [
+    111
+  ],
+  "module_sizes_px": [
+    3
+  ],
+  "qr_count": 40,
+  "silhouette_area_px": 685533,
+  "packed_area_px": 492840,
+  "coverage_percent": 71.89,
+  "boundary_violations": 0,
+  "overlap_count": 0,
+  "scan_status": "verified",
+  "scan_attempted": 40,
+  "scan_successful": 40,
+  "scan_failed": 0,
+  "decoder_names": [
+    "zxing_cpp",
+    "pyzbar",
+    "opencv"
+  ],
+  "scan_codes": [
+    {
+      "x": 264,
+      "y": 159,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 376,
+      "y": 159,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 488,
+      "y": 159,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 600,
+      "y": 159,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 712,
+      "y": 159,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 824,
+      "y": 159,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 96,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 208,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 320,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 432,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 544,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 656,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 768,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 880,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 992,
+      "y": 271,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 152,
+      "y": 383,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 264,
+      "y": 383,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 376,
+      "y": 383,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 488,
+      "y": 383,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 600,
+      "y": 383,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 712,
+      "y": 383,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 824,
+      "y": 383,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 936,
+      "y": 383,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 208,
+      "y": 495,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 320,
+      "y": 495,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 432,
+      "y": 495,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 544,
+      "y": 495,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 656,
+      "y": 495,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 768,
+      "y": 495,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 880,
+      "y": 495,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 264,
+      "y": 607,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 376,
+      "y": 607,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 488,
+      "y": 607,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 600,
+      "y": 607,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 712,
+      "y": 607,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 824,
+      "y": 607,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 320,
+      "y": 719,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 432,
+      "y": 719,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 656,
+      "y": 719,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 768,
+      "y": 719,
+      "size_px": 111,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    }
+  ],
+  "limitations": [],
+  "outputs": {
+    "png": "samples\\multi_qr_shape_lotus.png",
+    "debug_png": "samples\\multi_qr_shape_lotus_debug.png"
+  }
+}

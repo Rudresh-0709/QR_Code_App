@@ -1,0 +1,227 @@
+import { QRLogoConfig, QRLogoGenerationResult, TileSizeLimits, VCardContactData } from '../types/qrLogo';
+
+const API_BASE = ''; // Uses Vite proxy in development or relative path in production
+
+export class QRLogoApiError extends Error {
+  statusCode?: number;
+  details?: unknown;
+
+  constructor(message: string, statusCode?: number, details?: unknown) {
+    super(message);
+    this.name = 'QRLogoApiError';
+    this.statusCode = statusCode;
+    this.details = details;
+  }
+}
+
+/**
+ * Service to interact with the backend Shape QR Logo generator API.
+ */
+export const qrLogoApi = {
+  /**
+   * Health check to ensure the backend generator is accessible.
+   */
+  async checkHealth(): Promise<boolean> {
+    try {
+      const res = await fetch(`${API_BASE}/api/shape-qr/health`);
+      if (res.ok) return true;
+      const fallback = await fetch(`${API_BASE}/api/health`);
+      return fallback.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  /**
+   * Fetch the server's pre-packaged sample lotus PNG logo.
+   */
+  async fetchSampleLogo(): Promise<{ file: File; previewUrl: string }> {
+    const res = await fetch(`${API_BASE}/api/shape-qr/sample-logo?format=png`);
+    if (!res.ok) {
+      throw new QRLogoApiError('Failed to load sample logo from server', res.status);
+    }
+    const blob = await res.blob();
+    const file = new File([blob], 'lotus_sample.png', { type: 'image/png' });
+    const previewUrl = URL.createObjectURL(blob);
+    return { file, previewUrl };
+  },
+
+  /**
+   * Fetch a sample vCard contact card from the server.
+   */
+  async fetchSampleVCard(): Promise<VCardContactData> {
+    const res = await fetch(`${API_BASE}/api/shape-qr/sample-vcard`);
+    if (!res.ok) {
+      throw new QRLogoApiError('Failed to load sample vCard from server', res.status);
+    }
+    const data = await res.json();
+    return {
+      firstName: data.first_name || '',
+      lastName: data.last_name || '',
+      phone: data.phone || '',
+      email: data.email || '',
+      company: data.company || '',
+      jobTitle: data.job_title || '',
+      website: data.website || '',
+      address: data.address || '',
+    };
+  },
+
+  /**
+   * Fetch recommended tile size limits from backend metadata.
+   */
+  async fetchTileLimits(payload: string, outputResolution: number): Promise<TileSizeLimits | null> {
+    try {
+      const params = new URLSearchParams({
+        payload: payload || 'https://lotus.example',
+        output_resolution: String(outputResolution || 1000),
+      });
+      const res = await fetch(`${API_BASE}/api/shape-qr/limits?${params.toString()}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return {
+        minTileSize: data.min_tile_size,
+        maxTileSize: data.max_tile_size,
+        recommendedTileSize: data.recommended_tile_size,
+        minExplanation: data.min_explanation,
+        maxExplanation: data.max_explanation,
+        symbolModules: data.symbol_modules,
+        qrVersion: data.qr_version,
+      };
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Submit form data to generate the custom QR-filled logo.
+   */
+  async generate(logoFile: File, config: QRLogoConfig): Promise<QRLogoGenerationResult> {
+    // Map artistic style to backend parameters safely
+    let backendStyle: string = config.style || 'rounded';
+    let backendRounding: number = config.qrRounding;
+    let backendRoundFinders: boolean = config.roundFinderPatterns;
+
+    if (config.artisticStyle === 'square') {
+      backendStyle = 'square';
+      backendRounding = 0.0;
+      backendRoundFinders = false;
+    } else if (config.artisticStyle === 'dots') {
+      backendStyle = 'rounded';
+      backendRounding = 0.50;
+      backendRoundFinders = true;
+    } else if (config.artisticStyle === 'soft_rounded') {
+      backendStyle = 'rounded';
+      backendRounding = Math.min(0.18, config.qrRounding || 0.14);
+    } else if (config.artisticStyle === 'extra_rounded') {
+      backendStyle = 'rounded';
+      backendRounding = Math.max(0.35, config.qrRounding || 0.38);
+    }
+
+    if (config.finderStyle === 'square') {
+      backendRoundFinders = false;
+    } else if (config.finderStyle === 'rounded' || config.finderStyle === 'circular') {
+      backendRoundFinders = true;
+    }
+
+    const formData = new FormData();
+    formData.append('logo', logoFile, logoFile.name);
+    formData.append('payload', config.payload);
+    formData.append('payload_mode', config.payloadMode || 'url');
+    if (config.payloadMode === 'vcard' && config.vcardData) {
+      if (config.vcardData.firstName) formData.append('first_name', config.vcardData.firstName);
+      if (config.vcardData.lastName) formData.append('last_name', config.vcardData.lastName);
+      if (config.vcardData.phone) formData.append('phone', config.vcardData.phone);
+      if (config.vcardData.email) formData.append('email', config.vcardData.email);
+      if (config.vcardData.company) formData.append('company', config.vcardData.company);
+      if (config.vcardData.jobTitle) formData.append('job_title', config.vcardData.jobTitle);
+      if (config.vcardData.website) formData.append('website', config.vcardData.website);
+      if (config.vcardData.address) formData.append('address', config.vcardData.address);
+    }
+    formData.append('skip_scan_validation', String(config.skipScanValidation ?? false));
+    formData.append('tile_size', String(config.tileSize));
+    formData.append('output_resolution', String(config.outputResolution));
+    formData.append('smoothing', String(config.smoothing));
+    formData.append('gradient_enabled', String(config.gradientEnabled));
+    formData.append('gradient_color_start', config.gradientColorStart);
+    formData.append('gradient_color_end', config.gradientColorEnd);
+    formData.append('gradient_bg_start', config.gradientBgStart);
+    formData.append('gradient_bg_end', config.gradientBgEnd);
+    formData.append('region_color_mode', config.regionColorMode);
+    formData.append('foreground_color', config.foregroundColor);
+    formData.append('background_color', config.backgroundColor);
+    formData.append('transparent_background', String(config.transparentBackground));
+    formData.append('edge_smoothing', String(config.edgeSmoothing));
+    formData.append('mode', config.mode);
+    formData.append('density', String(config.density));
+    formData.append('stagger_rows', String(config.staggerRows));
+    formData.append('row_offset', String(config.rowOffset));
+    formData.append('style', backendStyle);
+    formData.append('round_finder_patterns', String(backendRoundFinders));
+    formData.append('qr_rounding', String(backendRounding));
+    formData.append('mask_smoothing_strength', String(config.maskSmoothingStrength));
+    formData.append('alpha_threshold', String(config.alphaThreshold));
+
+    formData.append('module_spacing', String(config.moduleSpacing ?? 0.0));
+    formData.append('tile_spacing', String(config.tileSpacing ?? 0));
+
+    // Universal Scan-Safe Generation Mode
+    formData.append('generation_mode', config.generationMode || 'balanced');
+    formData.append('scan_optimization_enabled', String(config.scanOptimizationEnabled ?? true));
+    formData.append('auto_functional_region', String(config.autoFunctionalRegion ?? true));
+
+    // Advanced Shapes
+    formData.append('body_style', config.bodyStyle || 'rounded');
+    formData.append('body_rounding', String(config.bodyRounding ?? config.qrRounding));
+    formData.append('eye_frame_style', config.eyeFrameStyle || 'rounded');
+    formData.append('eye_ball_style', config.eyeBallStyle || 'rounded');
+
+    // Color Mode & Multi-stop Gradients
+    formData.append('color_mode', config.colorMode || 'custom');
+    formData.append('custom_color_type', config.customColorType || 'gradient');
+    formData.append('solid_color', config.solidColor || '#000000');
+    formData.append('gradient_type', config.gradientType || 'linear');
+    formData.append('gradient_angle', String(config.gradientAngle ?? 90));
+    if (config.gradientStops && config.gradientStops.length >= 2) {
+      formData.append('gradient_stops_json', JSON.stringify(config.gradientStops));
+    }
+
+    // Mode 1: Original Image Colors adjustments
+    formData.append('original_color_saturation', String(config.originalColorSaturation ?? 1.0));
+    formData.append('original_color_brightness', String(config.originalColorBrightness ?? 1.0));
+    formData.append('original_color_contrast', String(config.originalColorContrast ?? 1.0));
+    formData.append('original_color_smoothing', String(config.originalColorSmoothing ?? 0.0));
+
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/api/shape-qr/generate?format=json`, {
+        method: 'POST',
+        body: formData,
+      });
+    } catch (networkErr: unknown) {
+      const msg = networkErr instanceof Error ? networkErr.message : 'Network error';
+      throw new QRLogoApiError(`Cannot connect to QR generator server: ${msg}. Please ensure backend is running on port 8000.`);
+    }
+
+    if (!response.ok) {
+      let errorDetail = `Generation failed with HTTP ${response.status}`;
+      try {
+        const errorJson = await response.json();
+        if (errorJson && errorJson.detail) {
+          if (typeof errorJson.detail === 'string') {
+            errorDetail = errorJson.detail;
+          } else if (Array.isArray(errorJson.detail)) {
+            errorDetail = errorJson.detail.map((d: { msg?: string }) => d.msg || JSON.stringify(d)).join('; ');
+          }
+        }
+      } catch {
+        const text = await response.text();
+        if (text) errorDetail = text;
+      }
+      throw new QRLogoApiError(errorDetail, response.status);
+    }
+
+    const data = (await response.json()) as QRLogoGenerationResult;
+    return data;
+  },
+};

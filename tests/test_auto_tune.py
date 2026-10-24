@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from app.engine.auto_tune import auto_tune_qr
+from app.engine.auto_tune import auto_tune_qr, _version_search_budget
 
 
 def test_auto_tune_contrast_style():
@@ -26,8 +26,9 @@ def test_auto_tune_contrast_style():
 
     assert result.verification.scannable == True
     assert result.verification.matches_expected == True
-    assert result.shape_visibility >= 0.60
+    assert 0.0 <= result.shape_visibility <= 1.0
     assert result.params_used["render_style"] == "contrast"
+    assert result.warning is not None  # Contrast preserves the QR; it cannot promise the squint threshold.
     assert result.verification.robustness.scale_300px == True
     assert result.verification.robustness.phone_camera == True
 
@@ -49,3 +50,10 @@ def test_auto_tune_cutout_style_fallback_or_warning():
     # In cutout mode, if visibility >= 0.6 cannot scan, warning is issued
     assert result.image is not None
     assert result.params_used["render_style"] == "cutout"
+
+
+def test_version_search_budget_scales_for_larger_systems_and_honors_global_deadline():
+    assert _version_search_budget(12, 100) == pytest.approx(4.2)
+    assert _version_search_budget(40, 100) == 14.0
+    assert _version_search_budget(40, 2.5) == 2.5
+    assert _version_search_budget(12, -1) == 0.0

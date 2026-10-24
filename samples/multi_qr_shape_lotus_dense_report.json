@@ -1,0 +1,741 @@
+{
+  "payload": "https://lotus.example",
+  "output_size": [
+    1200,
+    887
+  ],
+  "qr_version": 3,
+  "error_correction": "H",
+  "mode": "dense_visual_mode",
+  "quiet_zone_modules": 2,
+  "render_style": "rounded",
+  "qr_sizes_px": [
+    99,
+    66
+  ],
+  "module_sizes_px": [
+    3,
+    2
+  ],
+  "size_distribution": {
+    "99px": 55,
+    "66px": 6
+  },
+  "qr_count": 61,
+  "silhouette_area_px": 685533,
+  "packed_area_px": 565191,
+  "coverage_percent": 82.45,
+  "boundary_violations": 0,
+  "overlap_count": 0,
+  "scan_status": "verified",
+  "scan_attempted": 61,
+  "scan_successful": 61,
+  "scan_failed": 0,
+  "decoder_names": [
+    "zxing_cpp",
+    "pyzbar",
+    "opencv"
+  ],
+  "scan_codes": [
+    {
+      "x": 264,
+      "y": 159,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 363,
+      "y": 159,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 462,
+      "y": 159,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 561,
+      "y": 159,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 660,
+      "y": 159,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 759,
+      "y": 159,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 858,
+      "y": 159,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 116,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 215,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 314,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 413,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 512,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 611,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 710,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 809,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 908,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 1007,
+      "y": 258,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 66,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 165,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 264,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 363,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 462,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 561,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 660,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 759,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 858,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 957,
+      "y": 357,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 116,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 215,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 314,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 413,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 512,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 611,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 710,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 809,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 908,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 1007,
+      "y": 456,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 165,
+      "y": 555,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 264,
+      "y": 555,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 363,
+      "y": 555,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 462,
+      "y": 555,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 561,
+      "y": 555,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 660,
+      "y": 555,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 759,
+      "y": 555,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 858,
+      "y": 555,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 314,
+      "y": 654,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 413,
+      "y": 654,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 512,
+      "y": 654,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 611,
+      "y": 654,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 710,
+      "y": 654,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 809,
+      "y": 654,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 363,
+      "y": 753,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 462,
+      "y": 753,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 660,
+      "y": 753,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 759,
+      "y": 753,
+      "size_px": 99,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 535,
+      "y": 93,
+      "size_px": 66,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 601,
+      "y": 93,
+      "size_px": 66,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 1063,
+      "y": 357,
+      "size_px": 66,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 964,
+      "y": 555,
+      "size_px": 66,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 239,
+      "y": 662,
+      "size_px": 66,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    },
+    {
+      "x": 47,
+      "y": 255,
+      "size_px": 66,
+      "matched": true,
+      "decoded_by": [
+        "zxing_cpp",
+        "pyzbar",
+        "opencv"
+      ]
+    }
+  ],
+  "decorative_fill_enabled": false,
+  "decorative_fill_pixels": 0,
+  "decorative_fill_coverage_percent": 0.0,
+  "scan_fallbacks": [],
+  "scan_rejected_count": 0,
+  "limitations": [],
+  "outputs": {
+    "png": "samples\\multi_qr_shape_lotus_dense.png",
+    "debug_png": "samples\\multi_qr_shape_lotus_dense_debug.png"
+  },
+  "comparison": {
+    "baseline_report": "samples/multi_qr_shape_report.json",
+    "baseline": {
+      "qr_count": 40,
+      "coverage_percent": 71.89,
+      "scan_status": "verified",
+      "scan_successful": 40,
+      "scan_failed": 0
+    },
+    "new": {
+      "qr_count": 61,
+      "coverage_percent": 82.45,
+      "scan_status": "verified",
+      "scan_successful": 61,
+      "scan_failed": 0
+    },
+    "qr_count_delta": 21,
+    "coverage_percentage_point_delta": 10.56
+  }
+}
