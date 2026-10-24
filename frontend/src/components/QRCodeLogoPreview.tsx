@@ -30,6 +30,7 @@ interface Props {
   onRegenerate?: () => void;
   onGenerate?: () => void;
   canGenerate?: boolean;
+  isStale?: boolean;
 }
 
 type TabType = 'output' | 'debug' | 'source' | 'metrics';
@@ -45,6 +46,7 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
   onRegenerate,
   onGenerate,
   canGenerate,
+  isStale,
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>('output');
   const [canvasBg, setCanvasBg] = useState<CanvasBg>('checkerboard');
@@ -58,34 +60,50 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
   const handleFitToScreen = () => setZoomLevel(1.0);
 
   const renderScanStatusBadge = (status: string) => {
-    if (status === 'verified_full_image') {
+    if (status === 'software_checks_passed') {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-xs">
           <ShieldCheck size={14} className="text-emerald-600" />
-          <span>Full Image Scannable (100%)</span>
+          <span>Software scan checks passed</span>
         </span>
       );
     }
-    if (status === 'verified_crop_only') {
+    if (status === 'limited_scan_reliability' || status === 'verified_crop_only') {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 shadow-xs">
           <AlertTriangle size={14} className="text-amber-600" />
-          <span>Crop / Zoom Scannable</span>
+          <span>Limited scan reliability</span>
         </span>
       );
     }
-    if (status === 'unverified') {
+    if (status === 'scan_checks_failed' || status === 'unverified') {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300 shadow-xs">
           <XCircle size={14} className="text-rose-600" />
-          <span>Pure Mosaic (Unverified)</span>
+          <span>Scan checks failed</span>
+        </span>
+      );
+    }
+    if (status === 'validation_error') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300 shadow-xs">
+          <AlertTriangle size={14} className="text-red-600" />
+          <span>Validation error</span>
+        </span>
+      );
+    }
+    if (status === 'not_checked') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-300">
+          <ScanLine size={14} />
+          <span>Not checked</span>
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-300">
         <ScanLine size={14} />
-        <span>Scan Check {status || 'Pending'}</span>
+        <span>Scan Check: {status || 'Pending'}</span>
       </span>
     );
   };
@@ -291,24 +309,57 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* Stale Preview Warning Banner */}
+      {isStale && (
+        <div className="flex items-center justify-between px-4 py-2 bg-amber-50 border-b border-amber-200 text-amber-900 text-xs">
+          <span className="font-semibold flex items-center gap-1.5">
+            <AlertTriangle size={15} className="text-amber-600 shrink-0" />
+            Changes not generated — Preview reflects previous settings
+          </span>
+          {handleGenerateClick && (
+            <button
+              type="button"
+              onClick={handleGenerateClick}
+              disabled={isGenerating || (canGenerate !== undefined && !canGenerate)}
+              className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] transition-colors"
+            >
+              Update Preview
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Scan Safety Status Bar */}
       <div className="scan-status-banner flex flex-wrap items-center justify-between px-4 py-2 bg-surface-subtle/80 border-b border-border/60 gap-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-secondary">Scan Safety:</span>
-          {renderScanStatusBadge(report.scan_status)}
-          {report.generation_mode && (
+          {renderScanStatusBadge(report?.scan_status || 'not_checked')}
+          {report?.generation_mode && (
             <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-surface-elevated border border-border text-primary capitalize">
-              {report.generation_mode.replace('_', ' ')}
+              {String(report.generation_mode).replace('_', ' ')}
+            </span>
+          )}
+          {report?.occlusion_percent !== undefined && (
+            <span className={`text-[11px] font-mono px-2 py-0.5 rounded-md border ${
+              report.is_within_budget !== false
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-rose-50 text-rose-800 border-rose-200 font-bold'
+            }`}>
+              {report.occlusion_percent}% Occlusion (Budget: {report.max_safe_budget_percent ?? 30}%)
             </span>
           )}
         </div>
-        {report.functional_regions && report.functional_regions.length > 0 ? (
+        {report?.functional_regions && report.functional_regions.length > 0 ? (
           <span className="text-[11px] text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
             Dedicated Scan Zone Active ({report.functional_regions[0].size_px}px, {report.functional_regions[0].module_px}px/mod)
           </span>
         ) : (
           <span className="text-[11px] text-secondary font-medium">
-            Seamless Tiled Fill
+            {report?.center_style === 'watermark_dots'
+              ? 'Artistic Micro-Dots QR'
+              : report?.mode === 'center_logo'
+              ? 'Brand Center Logo QR'
+              : 'Seamless Tiled Fill'}
           </span>
         )}
       </div>
@@ -385,28 +436,30 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
                 <tbody>
                   <tr className="border-b border-border/60">
                     <th className="p-2.5 text-left text-secondary bg-surface-subtle font-medium">Payload Encoded</th>
-                    <td className="p-2.5 font-mono text-primary font-semibold max-w-[280px] truncate" title={report.payload}>
-                      {report.payload.startsWith('BEGIN:VCARD') ? '📇 vCard 3.0 Contact Card' : report.payload}
+                    <td className="p-2.5 font-mono text-primary font-semibold max-w-[280px] truncate" title={report?.payload || ''}>
+                      {report?.payload?.startsWith('BEGIN:VCARD') ? '📇 vCard 3.0 Contact Card' : (report?.payload || '—')}
                     </td>
                   </tr>
                   <tr className="border-b border-border/60">
                     <th className="p-2.5 text-left text-secondary bg-surface-subtle font-medium">Canvas Resolution</th>
-                    <td className="p-2.5 text-primary">{report.output_size[0]} × {report.output_size[1]} px</td>
+                    <td className="p-2.5 text-primary">
+                      {report?.output_size ? `${report.output_size[0]} × ${report.output_size[1]} px` : '1000 × 1000 px'}
+                    </td>
                   </tr>
                   <tr className="border-b border-border/60">
                     <th className="p-2.5 text-left text-secondary bg-surface-subtle font-medium">Tile Size (Module Px)</th>
-                    <td className="p-2.5 text-primary">{report.tile_size_px} px ({report.module_px} px/module)</td>
+                    <td className="p-2.5 text-primary">{report?.tile_size_px ?? 1000} px ({report?.module_px ?? 12} px/module)</td>
                   </tr>
                   <tr className="border-b border-border/60">
                     <th className="p-2.5 text-left text-secondary bg-surface-subtle font-medium">Repeated Tiles Count</th>
                     <td className="p-2.5 text-primary">
-                      <strong>{report.qr_count} tiles</strong> ({report.complete_tile_count} complete, {report.partial_tile_count} mask-clipped)
+                      <strong>{report?.qr_count ?? 1} tiles</strong> ({report?.complete_tile_count ?? 1} complete, {report?.partial_tile_count ?? 0} mask-clipped)
                     </td>
                   </tr>
                   <tr className="border-b border-border/60">
                     <th className="p-2.5 text-left text-secondary bg-surface-subtle font-medium">Silhouette Area Coverage</th>
                     <td className="p-2.5">
-                      <span className="font-bold text-emerald-600">{report.coverage_percent}%</span>
+                      <span className="font-bold text-emerald-600">{report?.coverage_percent ?? 100}%</span>
                     </td>
                   </tr>
                   <tr className="border-b border-border/60">
@@ -442,7 +495,7 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
                       </td>
                     </tr>
                   )}
-                  {report.shape_analysis && Object.keys(report.shape_analysis).length > 0 && (
+                  {report?.shape_analysis && Object.keys(report.shape_analysis).length > 0 && (
                     <tr className="border-b border-border/60">
                       <th className="p-2.5 text-left text-secondary bg-surface-subtle font-medium">Silhouette Analysis</th>
                       <td className="p-2.5 text-primary text-xs">
@@ -459,18 +512,18 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
                   <tr className="border-b border-border/60">
                     <th className="p-2.5 text-left text-secondary bg-surface-subtle font-medium">Body & Eye Shapes</th>
                     <td className="p-2.5 text-primary capitalize">
-                      Body: {report.body_style || report.render_style} • Outer Eye: {report.eye_frame_style || 'rounded'} • Eye Ball: {report.eye_ball_style || 'rounded'}
+                      Body: {report?.body_style || report?.render_style || 'standard'} • Outer Eye: {report?.eye_frame_style || 'rounded'} • Eye Ball: {report?.eye_ball_style || 'rounded'}
                     </td>
                   </tr>
                   <tr>
                     <th className="p-2.5 text-left text-secondary bg-surface-subtle font-medium">Generation Latency</th>
-                    <td className="p-2.5 font-mono text-primary">{generation_time_ms} ms</td>
+                    <td className="p-2.5 font-mono text-primary">{generation_time_ms ?? 0} ms</td>
                   </tr>
                 </tbody>
               </table>
             </div>
 
-            {report.reported_adjustments && report.reported_adjustments.length > 0 && (
+            {report?.reported_adjustments && report.reported_adjustments.length > 0 && (
               <div className="adjustments-box mt-3 p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs">
                 <span className="font-semibold text-indigo-950 block mb-1">Optimizer Layout Actions:</span>
                 <ul className="list-disc pl-4 space-y-0.5 text-indigo-900">
@@ -481,7 +534,7 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
               </div>
             )}
 
-            {report.limitations && report.limitations.length > 0 && (
+            {report?.limitations && report.limitations.length > 0 && (
               <div className="limitations-box mt-3 p-3 rounded-xl bg-surface-subtle border border-border/70 text-xs">
                 <span className="font-semibold text-primary block mb-1">Engine Notes:</span>
                 <ul className="list-disc pl-4 space-y-0.5 text-secondary">
@@ -499,33 +552,33 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
       <div className="metrics-badges-bar">
         <MetricsBadge
           label="Tile Size"
-          value={report.tile_size_px}
+          value={report?.tile_size_px ?? 1000}
           unit="px"
           variant="indigo"
           tooltip="Physical pixel size of one repeated QR code"
         />
         <MetricsBadge
           label="Resolution"
-          value={`${report.output_size[0]}×${report.output_size[1]}`}
+          value={report?.output_size ? `${report.output_size[0]}×${report.output_size[1]}` : '1000×1000'}
           variant="default"
           tooltip="Output canvas dimensions"
         />
         <MetricsBadge
           label="Coverage"
-          value={`${report.coverage_percent}%`}
+          value={`${report?.coverage_percent ?? 100}%`}
           variant="success"
           tooltip="Percentage of silhouette area covered by QR tiles"
         />
         <MetricsBadge
           label="QR Tiles"
-          value={report.qr_count}
+          value={report?.qr_count ?? 1}
           unit="total"
           variant="amber"
-          tooltip={`${report.complete_tile_count} complete tiles, ${report.partial_tile_count} clipped`}
+          tooltip={`${report?.complete_tile_count ?? 1} complete tiles, ${report?.partial_tile_count ?? 0} clipped`}
         />
         <MetricsBadge
           label="Latency"
-          value={generation_time_ms}
+          value={generation_time_ms ?? 0}
           unit="ms"
           variant="default"
           tooltip="Backend execution time"

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   QRLogoConfig,
+  CenterLogoConfig,
   TileSizeLimits,
   ArtisticPreset,
   BodyShapeStyle,
@@ -40,6 +41,11 @@ import { EyeFrameGallery } from './EyeFrameGallery';
 import { EyeBallGallery } from './EyeBallGallery';
 import { ColorModeSelector } from './ColorModeSelector';
 import { QRPresetSelector } from './QRPresetSelector';
+import { ModeSelector } from './ModeSelector';
+import { ContentTypeSelector } from './ContentTypeSelector';
+import { PayloadForms } from './PayloadForms';
+import { CenterLogoSettings } from './CenterLogoSettings';
+import { CTAFrameSettings } from './CTAFrameSettings';
 
 interface QRCodeLogoSettingsProps {
   config: QRLogoConfig;
@@ -67,6 +73,8 @@ export const QRCodeLogoSettings: React.FC<QRCodeLogoSettingsProps> = ({
   const [openSections, setOpenSections] = useState<{ [key: string]: boolean }>({
     presets: false,
     content: true,
+    centerLogo: true,
+    ctaFrame: false,
     genMode: true,
     size: true,
     body: true,
@@ -142,8 +150,179 @@ export const QRCodeLogoSettings: React.FC<QRCodeLogoSettingsProps> = ({
 
   return (
     <div className="settings-container">
-      {/* Quick 1-Click Presets */}
-      <div className="settings-card highlight-card">
+      {/* SaaS Studio Mode Switcher */}
+      <ModeSelector
+        currentMode={config.studioMode || 'center_logo'}
+        onModeChange={(mode) => onChange({ studioMode: mode })}
+        disabled={disabled}
+      />
+
+      {config.studioMode !== 'shape_silhouette' ? (
+        <>
+          {/* SECTION 1: Content Selection */}
+          <div className="settings-card">
+            <button
+              type="button"
+              className="settings-card-header"
+              onClick={() => toggleSection('content')}
+            >
+              <div className="card-header-left">
+                <div className="step-badge">1</div>
+                <span className="font-semibold text-slate-800">QR Content</span>
+                <span className="badge-pill ml-2 uppercase text-[10px]">
+                  {config.contentType || 'Website'}
+                </span>
+              </div>
+              {openSections.content ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+
+            {openSections.content && (
+              <div className="settings-card-body">
+                <ContentTypeSelector
+                  currentType={config.contentType || 'url'}
+                  onTypeChange={(type) => onChange({ contentType: type })}
+                  disabled={disabled}
+                />
+                <PayloadForms
+                  contentType={config.contentType || 'url'}
+                  url={config.payload}
+                  onUrlChange={(url) => onChange({ payload: url })}
+                  vcardData={config.vcardData}
+                  onVCardChange={(vcardData) => onChange({ vcardData })}
+                  wifiData={config.wifiData}
+                  onWiFiChange={(wifiData) => onChange({ wifiData })}
+                  whatsappData={config.whatsappData}
+                  onWhatsAppChange={(whatsappData) => onChange({ whatsappData })}
+                  emailData={config.emailData}
+                  onEmailChange={(emailData) => onChange({ emailData })}
+                  smsData={config.smsData}
+                  onSMSChange={(smsData) => onChange({ smsData })}
+                  plainText={config.plainText}
+                  onPlainTextChange={(plainText) => onChange({ plainText })}
+                  disabled={disabled}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* SECTION 2: Center Brand Logo (Only in center_logo mode) */}
+          {config.studioMode === 'center_logo' && (
+            <div className="settings-card">
+              <button
+                type="button"
+                className="settings-card-header"
+                onClick={() => toggleSection('centerLogo')}
+              >
+                <div className="card-header-left">
+                  <div className="step-badge">2</div>
+                  <span className="font-semibold text-slate-800">Center Brand Logo</span>
+                  {logoFile && <span className="badge-pill ml-2">Logo Loaded</span>}
+                </div>
+                {openSections.centerLogo ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
+
+              {openSections.centerLogo && (
+                <div className="settings-card-body">
+                  <CenterLogoSettings
+                    config={config.centerLogoConfig || {
+                      centerStyle: 'badge',
+                      logoShape: 'circle',
+                      logoSizeRatio: 0.22,
+                      logoPaddingModules: 1.5,
+                      moduleScale: 1.0,
+                    }}
+                    onChange={(partial) => {
+                      const updated = {
+                        ...(config.centerLogoConfig || {
+                          centerStyle: 'badge',
+                          logoShape: 'circle',
+                          logoSizeRatio: 0.22,
+                          logoPaddingModules: 1.5,
+                          moduleScale: 1.0,
+                        }),
+                        ...partial,
+                      };
+                      onChange({ centerLogoConfig: updated });
+                    }}
+                    onPresetChange={(_presetId, updates) => {
+                      const currentCenter: CenterLogoConfig = config.centerLogoConfig || {
+                        centerStyle: 'badge',
+                        logoShape: 'circle',
+                        logoSizeRatio: 0.22,
+                        logoPaddingModules: 1.5,
+                        moduleScale: 1.0,
+                      };
+                      const updatedCenter: CenterLogoConfig = {
+                        ...currentCenter,
+                        ...updates.centerLogoConfig,
+                      };
+                      onChange({
+                        centerLogoConfig: updatedCenter,
+                        ...(updates.bodyStyle ? { bodyStyle: updates.bodyStyle } : {}),
+                        ...(updates.eyeFrameStyle ? { eyeFrameStyle: updates.eyeFrameStyle } : {}),
+                        ...(updates.eyeBallStyle ? { eyeBallStyle: updates.eyeBallStyle } : {}),
+                      });
+                    }}
+                    logoFile={logoFile}
+                    logoPreviewUrl={logoPreviewUrl}
+                    onLogoFileSelect={onLogoFileSelect}
+                    disabled={disabled}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SECTION 3: CTA Frame Banner */}
+          <div className="settings-card">
+            <button
+              type="button"
+              className="settings-card-header"
+              onClick={() => toggleSection('ctaFrame')}
+            >
+              <div className="card-header-left">
+                <div className="step-badge">{config.studioMode === 'center_logo' ? '3' : '2'}</div>
+                <span className="font-semibold text-slate-800">CTA Frame Banner</span>
+                {config.ctaFrameConfig?.frameStyle && config.ctaFrameConfig.frameStyle !== 'none' && (
+                  <span className="badge-pill ml-2 uppercase text-[10px]">
+                    {config.ctaFrameConfig.frameStyle.replace('_', ' ')}
+                  </span>
+                )}
+              </div>
+              {openSections.ctaFrame ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+            </button>
+
+            {openSections.ctaFrame && (
+              <div className="settings-card-body">
+                <CTAFrameSettings
+                  config={config.ctaFrameConfig || {
+                    frameStyle: 'none',
+                    ctaText: 'SCAN ME',
+                    ctaTextColor: '#FFFFFF',
+                    ctaFrameBgColor: '#000000',
+                  }}
+                  onChange={(partial) => {
+                    const updated = {
+                      ...(config.ctaFrameConfig || {
+                        frameStyle: 'none',
+                        ctaText: 'SCAN ME',
+                        ctaTextColor: '#FFFFFF',
+                        ctaFrameBgColor: '#000000',
+                      }),
+                      ...partial,
+                    };
+                    onChange({ ctaFrameConfig: updated });
+                  }}
+                  disabled={disabled}
+                />
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Quick 1-Click Presets */}
+          <div className="settings-card highlight-card">
         <button
           type="button"
           className="settings-card-header"
@@ -613,6 +792,8 @@ export const QRCodeLogoSettings: React.FC<QRCodeLogoSettingsProps> = ({
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* SECTION 4: Body Shape */}
       <div className="settings-card">
@@ -728,6 +909,10 @@ export const QRCodeLogoSettings: React.FC<QRCodeLogoSettingsProps> = ({
               originalColorContrast={config.originalColorContrast}
               originalColorSmoothing={config.originalColorSmoothing}
               hasLogo={Boolean(logoFile)}
+              eyeFrameColor={config.eyeFrameColor}
+              eyeBallColor={config.eyeBallColor}
+              onEyeFrameColorChange={(c) => onChange({ eyeFrameColor: c })}
+              onEyeBallColorChange={(c) => onChange({ eyeBallColor: c })}
               onColorModeChange={(colorMode: ColorMode) => onChange({ colorMode })}
               onCustomColorTypeChange={(customColorType: CustomColorType) => onChange({ customColorType })}
               onSolidColorChange={(solidColor) => onChange({ solidColor })}

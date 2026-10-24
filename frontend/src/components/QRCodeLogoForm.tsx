@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { QRLogoConfig, TileSizeLimits, ArtisticPreset } from '../types/qrLogo';
 import { QRCodeLogoSettings } from './QRCodeLogoSettings';
+import { isConfigContentValid } from '../utils/payload';
 
 interface Props {
   config: QRLogoConfig;
@@ -36,26 +37,15 @@ export const QRCodeLogoForm: React.FC<Props> = ({
   error,
   backendOnline,
 }) => {
-  const isVCardMode = config.payloadMode === 'vcard';
-  const hasVCardData = Boolean(
-    config.vcardData?.firstName?.trim() ||
-    config.vcardData?.lastName?.trim() ||
-    config.vcardData?.phone?.trim() ||
-    config.vcardData?.email?.trim() ||
-    config.vcardData?.company?.trim()
-  );
-  const hasPayload = isVCardMode
-    ? (hasVCardData || Boolean(config.payload && config.payload.trim()))
-    : Boolean(config.payload && config.payload.trim());
+  const hasPayload = isConfigContentValid(config);
+  const isShapeMode = config.studioMode === 'shape_silhouette';
+  const isFormValid = isShapeMode ? Boolean(logoFile && hasPayload) : Boolean(hasPayload);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!logoFile) return;
-    if (!hasPayload) return;
+    if (!isFormValid) return;
     onSubmit();
   };
-
-  const isFormValid = Boolean(logoFile && hasPayload);
 
   return (
     <form className="generator-form" onSubmit={handleSubmit}>
@@ -103,19 +93,25 @@ export const QRCodeLogoForm: React.FC<Props> = ({
           ) : (
             <>
               <Sparkles size={18} />
-              <span>Generate QR Artwork</span>
+              <span>
+                {config.studioMode === 'center_logo'
+                  ? 'Generate Center-Logo QR'
+                  : config.studioMode === 'classic_styled'
+                  ? 'Generate Styled QR'
+                  : 'Generate QR Silhouette Artwork'}
+              </span>
             </>
           )}
         </button>
 
-        {!logoFile && (
+        {isShapeMode && !logoFile && (
           <p className="submit-hint">
-            Upload a logo mask or load sample above to generate
+            Upload a logo mask or load sample above to generate silhouette
           </p>
         )}
         {logoFile && !hasPayload && (
           <p className="submit-hint">
-            {isVCardMode
+            {(config.payloadMode === 'vcard' || config.contentType === 'vcard')
               ? 'Enter contact details (name, phone, or email) to generate vCard QR'
               : 'Enter a destination URL or text payload above to generate'}
           </p>

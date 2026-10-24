@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   QRLogoConfig,
   QRLogoGenerationResult,
@@ -8,11 +8,74 @@ import {
 } from '../types/qrLogo';
 import { qrLogoApi, QRLogoApiError } from '../services/qrLogoApi';
 import { calculateSmartTileLimits } from '../utils/qrLimits';
-import { buildVCardString } from '../utils/vcard';
+import { getEffectivePayload } from '../utils/payload';
+
+function computeConfigSnapshot(config: QRLogoConfig, logoFile: File | null): string {
+  return JSON.stringify({
+    studioMode: config.studioMode,
+    contentType: config.contentType,
+    payloadMode: config.payloadMode,
+    payload: getEffectivePayload(config),
+    centerLogoConfig: config.centerLogoConfig,
+    ctaFrameConfig: config.ctaFrameConfig,
+    bodyStyle: config.bodyStyle,
+    bodyRounding: config.bodyRounding,
+    eyeFrameStyle: config.eyeFrameStyle,
+    eyeBallStyle: config.eyeBallStyle,
+    colorMode: config.colorMode,
+    customColorType: config.customColorType,
+    solidColor: config.solidColor,
+    eyeFrameColor: config.eyeFrameColor,
+    eyeBallColor: config.eyeBallColor,
+    gradientType: config.gradientType,
+    gradientAngle: config.gradientAngle,
+    gradientStops: config.gradientStops,
+    outputResolution: config.outputResolution,
+    transparentBackground: config.transparentBackground,
+    logoFileName: logoFile?.name,
+    logoFileSize: logoFile?.size,
+    logoFileModified: logoFile?.lastModified,
+  });
+}
 
 export const DEFAULT_CONFIG: QRLogoConfig = {
-  payload: 'https://lotus.example',
+  studioMode: 'center_logo',
+  contentType: 'url',
+  payload: 'https://example.com/rewards',
   payloadMode: 'url',
+  centerLogoConfig: {
+    centerStyle: 'badge',
+    logoShape: 'circle',
+    logoSizeRatio: 0.22,
+    logoPaddingModules: 1.2,
+    moduleScale: 0.85,
+  },
+  ctaFrameConfig: {
+    frameStyle: 'none',
+    ctaText: 'SCAN ME',
+    ctaTextColor: '#FFFFFF',
+    ctaFrameBgColor: '#000000',
+  },
+  wifiData: {
+    ssid: '',
+    encryption: 'WPA',
+    password: '',
+    hidden: false,
+  },
+  whatsappData: {
+    phone: '',
+    message: '',
+  },
+  emailData: {
+    email: '',
+    subject: '',
+    body: '',
+  },
+  smsData: {
+    phone: '',
+    message: '',
+  },
+  plainText: '',
   vcardData: {
     firstName: '',
     lastName: '',
@@ -27,15 +90,17 @@ export const DEFAULT_CONFIG: QRLogoConfig = {
   tileSize: 90,
   outputResolution: 1000,
   smoothing: true,
-  gradientEnabled: true,
-  gradientColorStart: '#A71550',
-  gradientColorEnd: '#145A3A',
+  gradientEnabled: false,
+  gradientColorStart: '#007244',
+  gradientColorEnd: '#3C784B',
   gradientBgStart: '#FFF0F6',
   gradientBgEnd: '#EDF7EF',
   regionColorMode: 'vertical_gradient',
   foregroundColor: '#000000',
   backgroundColor: '#FFFFFF',
-  transparentBackground: true,
+  eyeFrameColor: '#007244',
+  eyeBallColor: '#007244',
+  transparentBackground: false,
   edgeSmoothing: true,
   mode: 'seamless_tiled_fill',
   density: 1.0,
@@ -54,18 +119,18 @@ export const DEFAULT_CONFIG: QRLogoConfig = {
   generationMode: 'balanced',
   scanOptimizationEnabled: true,
   autoFunctionalRegion: true,
-  bodyStyle: 'rounded',
+  bodyStyle: 'dots',
   bodyRounding: 0.24,
   eyeFrameStyle: 'rounded',
   eyeBallStyle: 'rounded',
   colorMode: 'custom',
-  customColorType: 'gradient',
-  solidColor: '#111827',
+  customColorType: 'solid',
+  solidColor: '#000000',
   gradientType: 'linear',
   gradientAngle: 90,
   gradientStops: [
-    { offset: 0.0, color: '#A71550' },
-    { offset: 1.0, color: '#145A3A' },
+    { offset: 0.0, color: '#DA291C' },
+    { offset: 1.0, color: '#FFC72C' },
   ],
   originalColorSaturation: 1.0,
   originalColorBrightness: 1.0,
@@ -83,6 +148,11 @@ export function useGenerateQRCodeLogo() {
   const [error, setError] = useState<string | null>(null);
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [backendLimits, setBackendLimits] = useState<TileSizeLimits | null>(null);
+  const [lastGeneratedKey, setLastGeneratedKey] = useState<string | null>(null);
+  const requestSeqRef = useRef<number>(0);
+
+  const currentSnapshot = useMemo(() => computeConfigSnapshot(config, logoFile), [config, logoFile]);
+  const isStale = Boolean(result && lastGeneratedKey && currentSnapshot !== lastGeneratedKey);
 
   // Check backend health on mount
   useEffect(() => {
@@ -175,47 +245,59 @@ export function useGenerateQRCodeLogo() {
   }, [inspectImageDimensions]);
 
   const generate = useCallback(async () => {
-    if (!logoFile) {
-      setError('Please upload a logo image (transparent PNG preferred) before generating.');
+    const isCenterMode = config.studioMode === 'center_logo';
+    const isClassicMode = config.studioMode === 'classic_styled';
+    const isShapeMode = config.studioMode === 'shape_silhouette';
+
+    if (isShapeMode && !logoFile) {
+      setError('Please upload a logo image (transparent PNG preferred) for silhouette QR generation.');
       return;
     }
-    let effectivePayload = config.payload;
-    if (config.payloadMode === 'vcard' && config.vcardData) {
-      const vcardStr = buildVCardString(config.vcardData);
-      if (vcardStr && (!effectivePayload || effectivePayload.startsWith('BEGIN:VCARD'))) {
-        effectivePayload = vcardStr;
-      }
-    }
+
+    const effectivePayload = getEffectivePayload(config);
 
     if (!effectivePayload || !effectivePayload.trim()) {
-      setError(
-        config.payloadMode === 'vcard'
-          ? 'Please enter contact details (name, phone, or email) for your vCard.'
-          : 'Please enter a destination URL or text payload.'
-      );
+      setError('Please enter required content information for your selected QR type.');
       return;
     }
 
-    // Auto-clamp tile size to safe limits
-    let effectiveTileSize = config.tileSize;
-    if (effectiveTileSize < tileLimits.minTileSize) {
-      effectiveTileSize = tileLimits.minTileSize;
-      updateConfig({ tileSize: effectiveTileSize });
-    } else if (effectiveTileSize > tileLimits.maxTileSize) {
-      effectiveTileSize = tileLimits.maxTileSize;
-      updateConfig({ tileSize: effectiveTileSize });
-    }
+    const currentSeq = ++requestSeqRef.current;
+    const snapshotForThisRun = computeConfigSnapshot(config, logoFile);
 
     try {
       setIsGenerating(true);
       setError(null);
-      const data = await qrLogoApi.generate(logoFile, {
-        ...config,
-        payload: effectivePayload,
-        tileSize: effectiveTileSize,
-      });
-      setResult(data);
+
+      if (isCenterMode || isClassicMode) {
+        const data = await qrLogoApi.generateCenterLogoQR(
+          effectivePayload,
+          isClassicMode ? null : logoFile,
+          config
+        );
+        if (currentSeq !== requestSeqRef.current) return;
+        setResult(data);
+        setLastGeneratedKey(snapshotForThisRun);
+      } else {
+        // Shape Silhouette mode
+        let effectiveTileSize = config.tileSize;
+        if (effectiveTileSize < tileLimits.minTileSize) {
+          effectiveTileSize = tileLimits.minTileSize;
+          updateConfig({ tileSize: effectiveTileSize });
+        } else if (effectiveTileSize > tileLimits.maxTileSize) {
+          effectiveTileSize = tileLimits.maxTileSize;
+          updateConfig({ tileSize: effectiveTileSize });
+        }
+        const data = await qrLogoApi.generate(logoFile!, {
+          ...config,
+          payload: effectivePayload,
+          tileSize: effectiveTileSize,
+        });
+        if (currentSeq !== requestSeqRef.current) return;
+        setResult(data);
+        setLastGeneratedKey(snapshotForThisRun);
+      }
     } catch (err: unknown) {
+      if (currentSeq !== requestSeqRef.current) return;
       if (err instanceof QRLogoApiError) {
         setError(err.message);
       } else if (err instanceof Error) {
@@ -224,7 +306,9 @@ export function useGenerateQRCodeLogo() {
         setError('An unexpected error occurred during QR generation.');
       }
     } finally {
-      setIsGenerating(false);
+      if (currentSeq === requestSeqRef.current) {
+        setIsGenerating(false);
+      }
     }
   }, [logoFile, config, tileLimits, updateConfig]);
 
@@ -242,6 +326,9 @@ export function useGenerateQRCodeLogo() {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        return;
+      } else {
+        setError('Vector SVG data is not available for this generation. Please export as PNG or JPEG.');
         return;
       }
     }
@@ -296,6 +383,7 @@ export function useGenerateQRCodeLogo() {
     tileLimits,
     result,
     isGenerating,
+    isStale,
     error,
     backendOnline,
     setLogoFile,
@@ -304,6 +392,9 @@ export function useGenerateQRCodeLogo() {
     loadSampleLogo,
     generate,
     downloadResult,
-    resetResult: () => setResult(null),
+    resetResult: () => {
+      setResult(null);
+      setLastGeneratedKey(null);
+    },
   };
 }

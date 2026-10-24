@@ -13,3 +13,4 @@ cairosvg>=2.7.0
 pytest>=7.4.0
 httpx>=0.25.0
 httpx2
+sqlalchemy>=2.0.0

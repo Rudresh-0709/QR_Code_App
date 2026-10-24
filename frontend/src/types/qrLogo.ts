@@ -7,6 +7,56 @@ export type FinderPatternStyle = 'square' | 'rounded' | 'circular';
 export type DownloadFormat = 'png' | 'jpeg' | 'webp' | 'svg';
 export type PayloadMode = 'url' | 'vcard';
 
+export type StudioMode = 'center_logo' | 'shape_silhouette' | 'classic_styled';
+export type ContentType = 'url' | 'vcard' | 'wifi' | 'whatsapp' | 'email' | 'phone' | 'sms' | 'text';
+export type CenterStylePreset = 'badge' | 'watermark_dots';
+export type LogoShape = 'circle' | 'rounded_rect' | 'square' | 'raw';
+export type CTAFrameStyle = 'none' | 'bottom_badge' | 'top_ribbon' | 'minimal_box' | 'phone_frame';
+
+export interface WiFiData {
+  ssid: string;
+  encryption: 'WPA' | 'WEP' | 'nopass';
+  password?: string;
+  hidden?: boolean;
+}
+
+export interface WhatsAppData {
+  phone: string;
+  message?: string;
+}
+
+export interface EmailData {
+  email: string;
+  subject?: string;
+  body?: string;
+}
+
+export interface SMSData {
+  phone: string;
+  message?: string;
+}
+
+export interface CenterLogoConfig {
+  centerStyle: CenterStylePreset;
+  logoShape: LogoShape;
+  logoSizeRatio: number; // 0.15 - 0.35
+  logoPaddingModules: number; // 0.0 - 4.0
+  logoBorderColor?: string;
+  logoBorderWidthPx?: number;
+  moduleScale: number; // 0.20 - 1.0
+  trimPadding?: boolean;
+  fitMode?: 'contain' | 'crop';
+  clipArtwork?: boolean;
+  qrVersion?: number;
+}
+
+export interface CTAFrameConfig {
+  frameStyle: CTAFrameStyle;
+  ctaText: string;
+  ctaTextColor: string;
+  ctaFrameBgColor: string;
+}
+
 export interface VCardContactData {
   firstName: string;
   lastName: string;
@@ -122,6 +172,19 @@ export interface QRLogoConfig {
   originalColorBrightness: number;
   originalColorContrast: number;
   originalColorSmoothing: number;
+
+  // SaaS Studio & Center Logo Additions
+  studioMode?: StudioMode;
+  contentType?: ContentType;
+  wifiData?: WiFiData;
+  whatsappData?: WhatsAppData;
+  emailData?: EmailData;
+  smsData?: SMSData;
+  plainText?: string;
+  eyeFrameColor?: string;
+  eyeBallColor?: string;
+  centerLogoConfig?: CenterLogoConfig;
+  ctaFrameConfig?: CTAFrameConfig;
 }
 
 export interface TileSizeLimits {
@@ -176,7 +239,20 @@ export interface MultiQRReport {
     error_correction: string;
   }>;
   shape_analysis?: Record<string, any>;
+  center_style?: string;
   reported_adjustments?: string[];
+  occluded_data_modules?: number;
+  total_data_modules?: number;
+  occlusion_percent?: number;
+  max_safe_budget_percent?: number;
+  is_within_budget?: boolean;
+  decoders_tested?: string[];
+  decoders_passed?: string[];
+  rotation_resilient?: boolean;
+  simulated_camera_scannable?: boolean;
+  requested_settings?: Record<string, any>;
+  applied_settings?: Record<string, any>;
+  svg_data?: string;
 }
 
 export interface QRLogoGenerationResult {

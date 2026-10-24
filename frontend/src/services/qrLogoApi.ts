@@ -224,4 +224,116 @@ export const qrLogoApi = {
     const data = (await response.json()) as QRLogoGenerationResult;
     return data;
   },
+
+  /**
+   * Generate a center-logo QR code (Badge or Artistic Watermark style).
+   */
+  async generateCenterLogoQR(
+    resolvedPayload: string,
+    logoFile: File | null,
+    config: QRLogoConfig
+  ): Promise<QRLogoGenerationResult> {
+    const formData = new FormData();
+    formData.append('payload', resolvedPayload);
+    formData.append('content_type', config.contentType || 'url');
+
+    if (logoFile) {
+      formData.append('logo', logoFile, logoFile.name);
+    }
+
+    const cConfig = config.centerLogoConfig || {
+      centerStyle: 'badge',
+      logoShape: 'circle',
+      logoSizeRatio: 0.22,
+      logoPaddingModules: 1.5,
+      moduleScale: 1.0,
+    };
+
+    formData.append('center_style', cConfig.centerStyle);
+    formData.append('body_style', config.bodyStyle || 'square');
+    formData.append('eye_frame_style', config.eyeFrameStyle || 'square');
+    formData.append('eye_ball_style', config.eyeBallStyle || 'square');
+    formData.append('module_scale', String(cConfig.moduleScale || 1.0));
+    formData.append('foreground_color', config.solidColor || config.foregroundColor || '#000000');
+    formData.append('background_color', config.backgroundColor || '#FFFFFF');
+
+    if (config.eyeFrameColor) {
+      formData.append('eye_frame_color', config.eyeFrameColor);
+    }
+    if (config.eyeBallColor) {
+      formData.append('eye_ball_color', config.eyeBallColor);
+    }
+
+    if (config.gradientEnabled && config.gradientStops && config.gradientStops.length >= 2) {
+      formData.append('gradient_enabled', 'true');
+      formData.append('gradient_type', config.gradientType || 'vertical');
+      formData.append('gradient_angle', String(config.gradientAngle ?? 90));
+      formData.append('gradient_stops_json', JSON.stringify(config.gradientStops));
+      formData.append('gradient_start', config.gradientStops[0].color);
+      formData.append('gradient_end', config.gradientStops[config.gradientStops.length - 1].color);
+    } else if (config.gradientEnabled) {
+      formData.append('gradient_enabled', 'true');
+      formData.append('gradient_type', config.gradientType || 'vertical');
+      formData.append('gradient_angle', String(config.gradientAngle ?? 90));
+      formData.append('gradient_start', config.gradientColorStart || '#000000');
+      formData.append('gradient_end', config.gradientColorEnd || '#000000');
+    }
+
+    formData.append('logo_shape', cConfig.logoShape);
+    formData.append('logo_size_ratio', String(cConfig.logoSizeRatio));
+    formData.append('logo_padding_modules', String(cConfig.logoPaddingModules));
+    formData.append('trim_padding', String(cConfig.trimPadding ?? true));
+    formData.append('fit_mode', cConfig.fitMode || 'contain');
+    formData.append('clip_artwork', String(cConfig.clipArtwork ?? (cConfig.logoShape !== 'raw')));
+
+    if (cConfig.qrVersion) {
+      formData.append('qr_version', String(cConfig.qrVersion));
+    }
+    if (cConfig.logoBorderColor) {
+      formData.append('logo_border_color', cConfig.logoBorderColor);
+    }
+    formData.append('logo_border_width_px', String(cConfig.logoBorderWidthPx || 0));
+    formData.append('transparent_background', String(config.transparentBackground || false));
+    formData.append('error_correction', (config as any).errorCorrection || 'H');
+
+    const cta = config.ctaFrameConfig || {
+      frameStyle: 'none',
+      ctaText: 'SCAN ME',
+      ctaTextColor: '#FFFFFF',
+      ctaFrameBgColor: '#000000',
+    };
+    formData.append('cta_frame_style', cta.frameStyle);
+    formData.append('cta_text', cta.ctaText);
+    formData.append('cta_text_color', cta.ctaTextColor);
+    formData.append('cta_frame_bg_color', cta.ctaFrameBgColor);
+    formData.append('output_resolution', String(config.outputResolution || 1000));
+
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE}/api/center-logo/generate?format=json`, {
+        method: 'POST',
+        body: formData,
+      });
+    } catch (networkErr: unknown) {
+      const msg = networkErr instanceof Error ? networkErr.message : 'Network error';
+      throw new QRLogoApiError(`Cannot connect to Center Logo generator: ${msg}`);
+    }
+
+    if (!response.ok) {
+      let errorDetail = `Generation failed with HTTP ${response.status}`;
+      try {
+        const errorJson = await response.json();
+        if (errorJson && errorJson.detail) {
+          errorDetail = typeof errorJson.detail === 'string' ? errorJson.detail : JSON.stringify(errorJson.detail);
+        }
+      } catch {
+        const text = await response.text();
+        if (text) errorDetail = text;
+      }
+      throw new QRLogoApiError(errorDetail, response.status);
+    }
+
+    const data = (await response.json()) as QRLogoGenerationResult;
+    return data;
+  },
 };

@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router
+from app.api.center_logo_routes import router as center_logo_router
 
 app = FastAPI(
     title="Logo QR Card API",
@@ -20,6 +21,7 @@ app.add_middleware(
 )
 
 app.include_router(router)
+app.include_router(center_logo_router)
 
 try:
     from app.multi_qr_shape.api import router as shape_router, multi_router

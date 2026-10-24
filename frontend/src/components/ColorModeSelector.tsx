@@ -16,12 +16,16 @@ interface ColorModeSelectorProps {
   originalColorContrast: number;
   originalColorSmoothing: number;
   hasLogo: boolean;
+  eyeFrameColor?: string;
+  eyeBallColor?: string;
   onColorModeChange: (mode: ColorMode) => void;
   onCustomColorTypeChange: (type: CustomColorType) => void;
   onSolidColorChange: (color: string) => void;
   onGradientTypeChange: (type: GradientType) => void;
   onGradientAngleChange: (angle: number) => void;
   onGradientStopsChange: (stops: GradientStop[]) => void;
+  onEyeFrameColorChange?: (color: string) => void;
+  onEyeBallColorChange?: (color: string) => void;
   onOriginalColorParamsChange: (params: {
     saturation?: number;
     brightness?: number;
@@ -42,12 +46,16 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
   originalColorContrast,
   originalColorSmoothing,
   hasLogo,
+  eyeFrameColor,
+  eyeBallColor,
   onColorModeChange,
   onCustomColorTypeChange,
   onSolidColorChange,
   onGradientTypeChange,
   onGradientAngleChange,
   onGradientStopsChange,
+  onEyeFrameColorChange,
+  onEyeBallColorChange,
   onOriginalColorParamsChange,
 }) => {
   return (
@@ -235,6 +243,98 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
               onAngleChange={onGradientAngleChange}
             />
           )}
+
+          {/* Independent Eye Colors Section */}
+          <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 space-y-3 mt-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Independent Eye Colors
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-slate-500">Outer Frame & Inner Ball</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onEyeFrameColorChange?.('');
+                    onEyeBallColorChange?.('');
+                  }}
+                  className="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold underline underline-offset-2 ml-1"
+                  title="Clear overrides to link eyes to the module palette"
+                >
+                  Link to Palette
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">Eye Frame Color</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={eyeFrameColor || solidColor || '#000000'}
+                    onChange={(e) => onEyeFrameColorChange?.(e.target.value)}
+                    className="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-white"
+                  />
+                  <input
+                    type="text"
+                    value={eyeFrameColor || ''}
+                    placeholder="Matches modules"
+                    onChange={(e) => onEyeFrameColorChange?.(e.target.value || '')}
+                    className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 uppercase font-mono focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1">Eye Ball Color</label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={eyeBallColor || eyeFrameColor || solidColor || '#000000'}
+                    onChange={(e) => onEyeBallColorChange?.(e.target.value)}
+                    className="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-white"
+                  />
+                  <input
+                    type="text"
+                    value={eyeBallColor || ''}
+                    placeholder="Matches frame"
+                    onChange={(e) => onEyeBallColorChange?.(e.target.value || '')}
+                    className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 uppercase font-mono focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Curated Eye Palettes */}
+            <div>
+              <p className="text-[10px] font-medium text-slate-500 mb-1.5">Curated Eye Palettes:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'Emerald Green', frame: '#007244', ball: '#007244' },
+                  { label: 'Crimson Red', frame: '#DA291C', ball: '#DA291C' },
+                  { label: 'Sage Forest', frame: '#3C784B', ball: '#3C784B' },
+                  { label: 'Royal Indigo & Amber', frame: '#4D148C', ball: '#FF6600' },
+                  { label: 'Navy & Coral', frame: '#0B2F64', ball: '#C8102E' },
+                  { label: 'Burgundy & Gold', frame: '#8B0021', ball: '#FFD100' },
+                ].map((bp) => (
+                  <button
+                    key={bp.label}
+                    type="button"
+                    onClick={() => {
+                      onEyeFrameColorChange?.(bp.frame);
+                      onEyeBallColorChange?.(bp.ball);
+                    }}
+                    className="flex items-center gap-1.5 text-[10px] px-2 py-0.5 bg-white hover:bg-slate-100 text-slate-700 rounded border border-slate-200 shadow-2xs transition-colors"
+                  >
+                    <span className="w-2 h-2 rounded-full border border-slate-300" style={{ backgroundColor: bp.frame }} />
+                    <span className="w-2 h-2 rounded-full border border-slate-300" style={{ backgroundColor: bp.ball }} />
+                    <span>{bp.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

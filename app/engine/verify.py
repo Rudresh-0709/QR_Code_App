@@ -45,15 +45,23 @@ class VerificationResult:
     zxing_success: bool = False
     matches_expected: bool = True
     robustness: RobustnessReport = field(default_factory=RobustnessReport)
+    decoders_tested: list[str] = field(default_factory=list)
+    decoders_passed: list[str] = field(default_factory=list)
+    status: str = "scan_checks_failed"
+    robustness_score: float = 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "scannable": self.scannable,
+            "status": self.status,
             "decoded_text": self.decoded_text,
             "pyzbar_success": self.pyzbar_success,
             "opencv_success": self.opencv_success,
             "zxing_success": self.zxing_success,
             "matches_expected": self.matches_expected,
+            "decoders_tested": self.decoders_tested,
+            "decoders_passed": self.decoders_passed,
+            "robustness_score": self.robustness_score,
             "robustness": self.robustness.to_dict(),
         }
 
@@ -254,12 +262,50 @@ def verify_qr_image(
         except Exception:
             robustness.phone_camera = False
 
+    decoders_tested = ["pyzbar", "opencv"]
+    if zxingcpp is not None:
+        decoders_tested.append("zxing-cpp")
+
+    decoders_passed = []
+    if pyzbar_ok:
+        decoders_passed.append("pyzbar")
+    if opencv_ok:
+        decoders_passed.append("opencv")
+    if zxing_ok:
+        decoders_passed.append("zxing-cpp")
+
+    is_overall_scannable = bool(scannable and matches)
+
+    robustness_score = 0.0
+    if test_robustness:
+        tests = [
+            robustness.scale_600px,
+            robustness.scale_300px,
+            robustness.slight_blur,
+            robustness.slight_rotation,
+            robustness.phone_camera,
+        ]
+        robustness_score = round(sum(1.0 for t in tests if t) / len(tests), 2)
+    elif is_overall_scannable:
+        robustness_score = 1.0
+
+    if not is_overall_scannable:
+        status = "scan_checks_failed"
+    elif test_robustness and robustness_score < 0.8:
+        status = "limited_scan_reliability"
+    else:
+        status = "software_checks_passed"
+
     return VerificationResult(
-        scannable=scannable and matches,
+        scannable=is_overall_scannable,
         decoded_text=decoded_text,
         pyzbar_success=pyzbar_ok,
         opencv_success=opencv_ok,
         zxing_success=zxing_ok,
         matches_expected=matches,
         robustness=robustness,
+        decoders_tested=decoders_tested,
+        decoders_passed=decoders_passed,
+        status=status,
+        robustness_score=robustness_score,
     )

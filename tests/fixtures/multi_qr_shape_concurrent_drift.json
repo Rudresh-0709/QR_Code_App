@@ -2,7 +2,9 @@
   "note": "V6 task changes to these existing files are authorized by the user request. Initial and current hashes are recorded; app/engine/art.py remains actively edited during validation.",
   "actively_edited": [
     "app/engine/art.py",
-    "app/main.py"
+    "app/main.py",
+    "app/engine/verify.py",
+    ".gitignore"
   ],
   "files": {
     "app/engine/art.py": {

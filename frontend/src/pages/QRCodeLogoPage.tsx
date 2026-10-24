@@ -2,6 +2,7 @@ import React from 'react';
 import { QRCodeLogoForm } from '../components/QRCodeLogoForm';
 import { QRCodeLogoPreview } from '../components/QRCodeLogoPreview';
 import { useGenerateQRCodeLogo } from '../hooks/useGenerateQRCodeLogo';
+import { isConfigContentValid } from '../utils/payload';
 import { QrCode, ExternalLink } from 'lucide-react';
 
 export const QRCodeLogoPage: React.FC = () => {
@@ -12,6 +13,7 @@ export const QRCodeLogoPage: React.FC = () => {
     tileLimits,
     result,
     isGenerating,
+    isStale,
     error,
     backendOnline,
     setLogoFile,
@@ -22,18 +24,9 @@ export const QRCodeLogoPage: React.FC = () => {
     downloadResult,
   } = useGenerateQRCodeLogo();
 
-  const isVCardMode = config.payloadMode === 'vcard';
-  const hasVCardData = Boolean(
-    config.vcardData?.firstName?.trim() ||
-    config.vcardData?.lastName?.trim() ||
-    config.vcardData?.phone?.trim() ||
-    config.vcardData?.email?.trim() ||
-    config.vcardData?.company?.trim()
-  );
-  const hasPayload = isVCardMode
-    ? (hasVCardData || Boolean(config.payload && config.payload.trim()))
-    : Boolean(config.payload && config.payload.trim());
-  const canGenerate = Boolean(logoFile && hasPayload);
+  const hasPayload = isConfigContentValid(config);
+  const isShapeMode = config.studioMode === 'shape_silhouette';
+  const canGenerate = isShapeMode ? Boolean(logoFile && hasPayload) : Boolean(hasPayload);
 
   return (
     <div className="page-shell">
@@ -47,7 +40,11 @@ export const QRCodeLogoPage: React.FC = () => {
             <div>
               <h1 className="brand-title">QR Logo Studio</h1>
               <p className="brand-subtitle">
-                Artistic QR Code Silhouette Generator
+                {config.studioMode === 'center_logo'
+                  ? 'High-Precision Brand Badges & Artistic Dot Matrix QRs'
+                  : config.studioMode === 'classic_styled'
+                  ? 'Classic Styled QR Studio'
+                  : 'Artistic QR Code Silhouette Generator'}
               </p>
             </div>
           </div>
@@ -115,6 +112,7 @@ export const QRCodeLogoPage: React.FC = () => {
               result={result}
               logoPreviewUrl={logoPreviewUrl}
               isGenerating={isGenerating}
+              isStale={isStale}
               onDownload={downloadResult}
               selectedDownloadFormat={config.downloadFormat}
               onDownloadFormatChange={(fmt) => updateConfig({ downloadFormat: fmt })}
@@ -129,7 +127,9 @@ export const QRCodeLogoPage: React.FC = () => {
       {/* Footer */}
       <footer className="app-footer">
         <p>
-          QR Logo Studio — Generates seamless repeating QR code mosaics clipped to transparent PNG silhouettes with RS codeword integrity and full decoder validation.
+          {config.studioMode === 'center_logo'
+            ? 'QR Logo Studio — High-precision Brand Center Badges and Artistic Micro-Dots with functional pattern protection, measured RS error-correction budgets, and real decoder verification.'
+            : 'QR Logo Studio — Generates seamless repeating QR code mosaics clipped to transparent PNG silhouettes with RS codeword integrity and full decoder validation.'}
         </p>
       </footer>
     </div>
