@@ -53,7 +53,7 @@ export const QRCodeLogoPage: React.FC = () => {
       <div className="relative z-10 flex flex-col flex-1">
         {/* Compact Product Header */}
         <header className="w-full bg-[#fcfbf7]/95 backdrop-blur-xs border-b-2 border-[#18181b] sticky top-0 z-40">
-          <div className="max-w-[1040px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+          <div className="max-w-[1040px] mx-auto px-2.5 sm:px-6 py-2 flex items-center justify-between gap-1.5 sm:gap-2">
             {/* Brand Logo & Name */}
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
               <div
@@ -67,7 +67,7 @@ export const QRCodeLogoPage: React.FC = () => {
                   <circle cx="17.5" cy="17.5" r="2.5" fill="currentColor" />
                 </svg>
               </div>
-              <span className="font-extrabold text-base sm:text-lg tracking-tight text-[#18181b]">
+              <span className="font-extrabold text-sm sm:text-lg tracking-tight text-[#18181b]">
                 QR Logo Studio
               </span>
             </div>
@@ -92,7 +92,7 @@ export const QRCodeLogoPage: React.FC = () => {
                 onClick={() => setIsDynamicManagerOpen(true)}
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-[#18181b] bg-white border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] hover:bg-[#faf8f2] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fed766] transition-all cursor-pointer"
                 title="Manage Dynamic QR Links & Scan Analytics"
-                aria-label="Manage Dynamic QR Links & Scan Analytics"
+                aria-label="Dynamic QRs"
               >
                 <BarChart2 size={15} aria-hidden="true" className="text-emerald-700 shrink-0" />
                 <span className="hidden sm:inline">Dynamic QRs</span>
@@ -115,8 +115,23 @@ export const QRCodeLogoPage: React.FC = () => {
                       : 'bg-[#fed766] animate-pulse'
                   }`}
                 />
-                <span className="text-[11px] font-extrabold text-[#18181b] hidden md:inline">
-                  {backendOnline === true ? 'API Connected' : backendOnline === false ? 'Offline' : 'Connecting'}
+                <span className="text-[10px] sm:text-[11px] font-extrabold text-[#18181b]">
+                  {backendOnline === true ? (
+                    <>
+                      <span className="sm:hidden">ON</span>
+                      <span className="hidden sm:inline">API Connected</span>
+                    </>
+                  ) : backendOnline === false ? (
+                    <>
+                      <span className="sm:hidden">OFF</span>
+                      <span className="hidden sm:inline">Offline</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="sm:hidden">...</span>
+                      <span className="hidden sm:inline">Connecting</span>
+                    </>
+                  )}
                 </span>
                 <span className="sr-only">
                   {backendOnline === true ? 'API Connected' : backendOnline === false ? 'API Offline' : 'API Connecting'}
@@ -140,18 +155,18 @@ export const QRCodeLogoPage: React.FC = () => {
         </header>
 
         {/* Compact Hero Headline Section with Background-Derived Visual Personality */}
-        <section className="pt-6 sm:pt-8 pb-4 text-center px-4 max-w-3xl mx-auto flex flex-col items-center">
+        <section className="pt-5 sm:pt-8 pb-3 sm:pb-4 text-center px-3 sm:px-4 max-w-3xl mx-auto flex flex-col items-center">
           {/* Subtle Studio Pill Tag Echoing Background Motifs */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#fcfbf7]/90 backdrop-blur-xs border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] mb-3 select-none">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-[#fcfbf7]/90 backdrop-blur-xs border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] mb-2.5 sm:mb-3 select-none">
             <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-[#deb026] border border-[#18181b]" />
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#18181b]">
+            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#18181b]">
               Artistic QR Studio
             </span>
             <span aria-hidden="true" className="text-xs">✨</span>
           </div>
 
           <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-[3.25rem] font-black text-[#18181b] tracking-tight leading-tight flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-3 gap-y-1.5">
-            <span className="bg-[#fcfbf7]/85 backdrop-blur-xs px-2.5 py-0.5 rounded-xl border border-[#18181b]/10">Small code.</span>
+            <span className="bg-[#fcfbf7]/85 backdrop-blur-xs px-2.5 py-0.5 rounded-xl border border-[#18181b]/15 shadow-2xs">Small code.</span>
             <span className="relative inline-block">
               <span className="relative z-10 px-2.5 sm:px-3 py-0.5 rounded-xl sm:rounded-2xl bg-[#deb026] border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] sm:shadow-[3px_3px_0px_#18181b] inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap text-[#18181b]">
                 <span>Big personality.</span>
@@ -168,8 +183,8 @@ export const QRCodeLogoPage: React.FC = () => {
             </span>
           </h1>
 
-          <div className="mt-3.5 max-w-lg mx-auto">
-            <p className="text-xs sm:text-sm md:text-base text-[#18181b] font-bold inline-block px-3.5 py-1.5 rounded-xl bg-[#fcfbf7]/90 backdrop-blur-xs border border-[#18181b]/15 shadow-2xs">
+          <div className="mt-3 sm:mt-3.5 max-w-lg mx-auto">
+            <p className="text-xs sm:text-sm md:text-base text-[#18181b] font-bold inline-block px-3 sm:px-3.5 py-1.5 rounded-xl bg-[#fcfbf7]/90 backdrop-blur-xs border border-[#18181b]/15 shadow-2xs">
               Create custom QR codes with your logo, colors, and style.
             </p>
           </div>

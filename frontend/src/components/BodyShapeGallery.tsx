@@ -256,10 +256,10 @@ export const BodyShapeGallery: React.FC<BodyShapeGalleryProps> = ({
       </div>
 
       {/* Rounding Slider (0% to 100%) */}
-      <div className="rounding-slider-box p-3 bg-surface-subtle rounded-xl border border-border/60">
+      <div className="rounding-slider-box p-3.5 bg-white rounded-2xl border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b]">
         <div className="flex items-center justify-between text-xs mb-1.5">
-          <span className="text-secondary font-medium">Body Corner Rounding</span>
-          <span className="font-mono text-primary font-semibold">
+          <span className="text-[#18181b] font-bold">Body Corner Rounding</span>
+          <span className="font-mono text-[#18181b] font-extrabold">
             {Math.round(rounding * 100)}%
           </span>
         </div>
@@ -270,9 +270,9 @@ export const BodyShapeGallery: React.FC<BodyShapeGalleryProps> = ({
           step={2}
           value={Math.round(rounding * 100)}
           onChange={(e) => onRoundingChange(parseInt(e.target.value) / 100)}
-          className="w-full accent-primary"
+          className="slider-input w-full"
         />
-        <div className="flex justify-between text-[10px] text-secondary/70 mt-1">
+        <div className="flex justify-between text-[10px] text-slate-500 font-medium mt-1">
           <span>0% (Sharp)</span>
           <span>50% (Pill)</span>
           <span>100% (Full)</span>
@@ -280,12 +280,12 @@ export const BodyShapeGallery: React.FC<BodyShapeGalleryProps> = ({
       </div>
 
       {/* Smooth Rendering Toggle */}
-      <div className="smooth-toggle-row flex items-center justify-between p-3 bg-surface-subtle rounded-xl border border-border/60">
+      <div className="smooth-toggle-row flex items-center justify-between p-3.5 bg-white rounded-2xl border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b]">
         <div className="flex items-center gap-2">
-          <Sparkles size={16} className="text-primary" />
+          <Sparkles size={16} aria-hidden="true" className="text-[#18181b]" />
           <div>
-            <span className="text-xs font-semibold text-primary block">Smooth Antialiasing</span>
-            <span className="text-[11px] text-secondary block">
+            <span className="text-xs font-bold text-[#18181b] block">Smooth Antialiasing</span>
+            <span className="text-[11px] text-slate-600 block">
               High-resolution supersampled edges
             </span>
           </div>
@@ -297,7 +297,7 @@ export const BodyShapeGallery: React.FC<BodyShapeGalleryProps> = ({
             checked={smoothing}
             onChange={(e) => onSmoothingChange(e.target.checked)}
           />
-          <div className="w-9 h-5 bg-border peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+          <div className="w-10 h-6 bg-slate-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-[#18181b] after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:border-2 after:border-[#18181b] after:rounded-full after:h-4.5 after:w-4.5 after:transition-all border-2 border-[#18181b] peer-checked:bg-[#fed766]"></div>
         </label>
       </div>
     </div>
