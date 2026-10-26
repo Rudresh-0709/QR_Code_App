@@ -36,10 +36,10 @@ export const CTAFrameSettings: React.FC<CTAFrameSettingsProps> = ({
   return (
     <div className="space-y-3.5">
       <div>
-        <label className="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">
+        <label className="block text-xs font-bold text-slate-900 mb-2">
           CTA Frame Style
         </label>
-        <div className="grid grid-cols-5 gap-1.5 bg-slate-900/60 p-1 rounded-xl border border-slate-800">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-[#fcfbf7] p-1.5 rounded-2xl border-2 border-[#18181b]">
           {frameStyles.map((f) => {
             const active = config.frameStyle === f.id;
             return (
@@ -48,14 +48,14 @@ export const CTAFrameSettings: React.FC<CTAFrameSettingsProps> = ({
                 type="button"
                 disabled={disabled}
                 onClick={() => onChange({ frameStyle: f.id })}
-                className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg text-center transition-all ${
+                className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-xl text-center transition-all ${
                   active
-                    ? 'bg-slate-800 text-emerald-400 font-semibold shadow border border-slate-700'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40'
+                    ? 'bg-[#deb026] text-[#18181b] font-extrabold shadow-[2px_2px_0px_#18181b] border-2 border-[#18181b]'
+                    : 'bg-white text-slate-700 hover:text-[#18181b] hover:bg-[#faf8f2] border-2 border-slate-200 hover:border-[#18181b]'
                 } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 <span className="mb-1">{f.icon}</span>
-                <span className="text-[10px] truncate w-full">{f.label}</span>
+                <span className="text-[11px] truncate w-full">{f.label}</span>
               </button>
             );
           })}
@@ -63,9 +63,9 @@ export const CTAFrameSettings: React.FC<CTAFrameSettingsProps> = ({
       </div>
 
       {config.frameStyle !== 'none' && (
-        <div className="space-y-3 bg-slate-900/40 p-3.5 rounded-xl border border-slate-800">
+        <div className="space-y-3 bg-white p-4 rounded-2xl border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b]">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">
+            <label className="block text-xs font-bold text-slate-800 mb-1">
               Banner Text
             </label>
             <input
@@ -73,7 +73,7 @@ export const CTAFrameSettings: React.FC<CTAFrameSettingsProps> = ({
               value={config.ctaText}
               onChange={(e) => onChange({ ctaText: e.target.value })}
               placeholder="SCAN ME"
-              className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-emerald-500 font-semibold uppercase tracking-wider"
+              className="w-full px-3.5 py-2.5 bg-white border-2 border-[#18181b] rounded-xl text-sm font-bold text-[#18181b] focus:outline-none focus:ring-2 focus:ring-[#fed766] uppercase tracking-wider transition-all"
             />
             <div className="flex flex-wrap gap-1.5 mt-2">
               {quickSuggestions.map((sug) => (
@@ -81,7 +81,7 @@ export const CTAFrameSettings: React.FC<CTAFrameSettingsProps> = ({
                   key={sug}
                   type="button"
                   onClick={() => onChange({ ctaText: sug })}
-                  className="text-[10px] px-2 py-0.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 rounded border border-slate-700/60 transition-colors"
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#faf8f2] hover:bg-[#fed766] text-[#18181b] border border-[#18181b] shadow-2xs transition-colors"
                 >
                   {sug}
                 </button>
@@ -89,43 +89,43 @@ export const CTAFrameSettings: React.FC<CTAFrameSettingsProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
-                Banner Background
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={config.ctaFrameBgColor}
-                  onChange={(e) => onChange({ ctaFrameBgColor: e.target.value })}
-                  className="w-8 h-8 rounded border border-slate-700 cursor-pointer bg-transparent"
-                />
-                <input
-                  type="text"
-                  value={config.ctaFrameBgColor}
-                  onChange={(e) => onChange({ ctaFrameBgColor: e.target.value })}
-                  className="w-full px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white uppercase font-mono"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">
+              <label className="block text-xs font-bold text-slate-800 mb-1">
                 Text Color
               </label>
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={config.ctaTextColor}
+                  value={config.ctaTextColor || '#FFFFFF'}
                   onChange={(e) => onChange({ ctaTextColor: e.target.value })}
-                  className="w-8 h-8 rounded border border-slate-700 cursor-pointer bg-transparent"
+                  className="w-9 h-9 rounded-xl cursor-pointer border-2 border-[#18181b] p-0.5 bg-white shadow-2xs"
                 />
                 <input
                   type="text"
-                  value={config.ctaTextColor}
+                  value={config.ctaTextColor || '#FFFFFF'}
                   onChange={(e) => onChange({ ctaTextColor: e.target.value })}
-                  className="w-full px-2.5 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs text-white uppercase font-mono"
+                  className="w-full px-2.5 py-2 bg-white border-2 border-[#18181b] rounded-xl text-xs font-mono font-bold text-[#18181b]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">
+                Banner Background Color
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={config.ctaFrameBgColor || '#000000'}
+                  onChange={(e) => onChange({ ctaFrameBgColor: e.target.value })}
+                  className="w-9 h-9 rounded-xl cursor-pointer border-2 border-[#18181b] p-0.5 bg-white shadow-2xs"
+                />
+                <input
+                  type="text"
+                  value={config.ctaFrameBgColor || '#000000'}
+                  onChange={(e) => onChange({ ctaFrameBgColor: e.target.value })}
+                  className="w-full px-2.5 py-2 bg-white border-2 border-[#18181b] rounded-xl text-xs font-mono font-bold text-[#18181b]"
                 />
               </div>
             </div>

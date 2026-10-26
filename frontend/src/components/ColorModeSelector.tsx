@@ -245,20 +245,20 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
           )}
 
           {/* Independent Eye Colors Section */}
-          <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 space-y-3 mt-3">
+          <div className="p-4 bg-white rounded-2xl border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] space-y-3 mt-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <label className="text-xs font-black text-[#18181b] uppercase tracking-wider">
                 Independent Eye Colors
               </label>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] text-slate-500">Outer Frame & Inner Ball</span>
+                <span className="text-[10px] text-slate-600 font-semibold">Outer Frame & Inner Ball</span>
                 <button
                   type="button"
                   onClick={() => {
                     onEyeFrameColorChange?.('');
                     onEyeBallColorChange?.('');
                   }}
-                  className="text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold underline underline-offset-2 ml-1"
+                  className="text-xs text-[#18181b] hover:text-[#deb026] font-bold underline underline-offset-2 ml-1 cursor-pointer"
                   title="Clear overrides to link eyes to the module palette"
                 >
                   Link to Palette
@@ -268,39 +268,39 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">Eye Frame Color</label>
+                <label className="block text-xs font-bold text-slate-800 mb-1">Eye Frame Color</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
                     value={eyeFrameColor || solidColor || '#000000'}
                     onChange={(e) => onEyeFrameColorChange?.(e.target.value)}
-                    className="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-white"
+                    className="w-8 h-8 rounded-lg cursor-pointer border-2 border-[#18181b] p-0.5 bg-white shadow-2xs shrink-0"
                   />
                   <input
                     type="text"
                     value={eyeFrameColor || ''}
                     placeholder="Matches modules"
                     onChange={(e) => onEyeFrameColorChange?.(e.target.value || '')}
-                    className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 uppercase font-mono focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                    className="w-full px-2.5 py-1.5 bg-white border-2 border-[#18181b] rounded-lg text-xs text-[#18181b] font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#fed766]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-medium text-slate-600 mb-1">Eye Ball Color</label>
+                <label className="block text-xs font-bold text-slate-800 mb-1">Eye Ball Color</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
                     value={eyeBallColor || eyeFrameColor || solidColor || '#000000'}
                     onChange={(e) => onEyeBallColorChange?.(e.target.value)}
-                    className="w-7 h-7 rounded border border-slate-300 cursor-pointer bg-white"
+                    className="w-8 h-8 rounded-lg cursor-pointer border-2 border-[#18181b] p-0.5 bg-white shadow-2xs shrink-0"
                   />
                   <input
                     type="text"
                     value={eyeBallColor || ''}
                     placeholder="Matches frame"
                     onChange={(e) => onEyeBallColorChange?.(e.target.value || '')}
-                    className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs text-slate-800 uppercase font-mono focus:ring-1 focus:ring-indigo-500 focus:outline-hidden"
+                    className="w-full px-2.5 py-1.5 bg-white border-2 border-[#18181b] rounded-lg text-xs text-[#18181b] font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#fed766]"
                   />
                 </div>
               </div>
@@ -308,7 +308,7 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
 
             {/* Curated Eye Palettes */}
             <div>
-              <p className="text-[10px] font-medium text-slate-500 mb-1.5">Curated Eye Palettes:</p>
+              <p className="text-[11px] font-bold text-slate-700 mb-1.5">Curated Eye Palettes:</p>
               <div className="flex flex-wrap gap-1.5">
                 {[
                   { label: 'Emerald Green', frame: '#007244', ball: '#007244' },
@@ -325,10 +325,10 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
                       onEyeFrameColorChange?.(bp.frame);
                       onEyeBallColorChange?.(bp.ball);
                     }}
-                    className="flex items-center gap-1.5 text-[10px] px-2 py-0.5 bg-white hover:bg-slate-100 text-slate-700 rounded border border-slate-200 shadow-2xs transition-colors"
+                    className="flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 bg-white hover:bg-[#fed766] text-[#18181b] rounded-lg border border-[#18181b] shadow-2xs transition-colors cursor-pointer"
                   >
-                    <span className="w-2 h-2 rounded-full border border-slate-300" style={{ backgroundColor: bp.frame }} />
-                    <span className="w-2 h-2 rounded-full border border-slate-300" style={{ backgroundColor: bp.ball }} />
+                    <span className="w-2.5 h-2.5 rounded-full border border-[#18181b]" style={{ backgroundColor: bp.frame }} />
+                    <span className="w-2.5 h-2.5 rounded-full border border-[#18181b]" style={{ backgroundColor: bp.ball }} />
                     <span>{bp.label}</span>
                   </button>
                 ))}

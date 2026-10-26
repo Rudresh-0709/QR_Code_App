@@ -1,13 +1,13 @@
 import React from 'react';
 import { ContentType } from '../types/qrLogo';
 import {
-  Globe,
-  Contact,
+  Link2,
+  User,
   Wifi,
-  MessageSquare,
+  MessageCircle,
   Mail,
   Phone,
-  MessageCircle,
+  MessageSquare,
   FileText,
 } from 'lucide-react';
 
@@ -26,23 +26,21 @@ export const ContentTypeSelector: React.FC<ContentTypeSelectorProps> = ({
     id: ContentType;
     label: string;
     icon: React.ReactNode;
+    iconColor?: string;
   }> = [
-    { id: 'url', label: 'Website', icon: <Globe size={15} /> },
-    { id: 'vcard', label: 'Contact', icon: <Contact size={15} /> },
-    { id: 'wifi', label: 'Wi-Fi', icon: <Wifi size={15} /> },
-    { id: 'whatsapp', label: 'WhatsApp', icon: <MessageSquare size={15} /> },
-    { id: 'email', label: 'Email', icon: <Mail size={15} /> },
-    { id: 'phone', label: 'Phone', icon: <Phone size={15} /> },
-    { id: 'sms', label: 'SMS', icon: <MessageCircle size={15} /> },
-    { id: 'text', label: 'Text', icon: <FileText size={15} /> },
+    { id: 'url', label: 'Website', icon: <Link2 size={16} /> },
+    { id: 'vcard', label: 'Contact', icon: <User size={16} /> },
+    { id: 'wifi', label: 'Wi-Fi', icon: <Wifi size={16} /> },
+    { id: 'whatsapp', label: 'WhatsApp', icon: <MessageCircle size={16} className="text-emerald-600" /> },
+    { id: 'email', label: 'Email', icon: <Mail size={16} /> },
+    { id: 'phone', label: 'Phone', icon: <Phone size={16} /> },
+    { id: 'sms', label: 'SMS', icon: <MessageSquare size={16} /> },
+    { id: 'text', label: 'Text', icon: <FileText size={16} /> },
   ];
 
   return (
-    <div className="mb-4">
-      <label className="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">
-        Content Type
-      </label>
-      <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5 bg-slate-900/60 p-1 rounded-xl border border-slate-800">
+    <div className="w-full">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {contentTypes.map((t) => {
           const isActive = currentType === t.id;
           return (
@@ -51,15 +49,15 @@ export const ContentTypeSelector: React.FC<ContentTypeSelectorProps> = ({
               type="button"
               disabled={disabled}
               onClick={() => onTypeChange(t.id)}
-              className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg transition-all text-center ${
+              className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-bold tracking-tight transition-all duration-150 ${
                 isActive
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow font-semibold'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 font-normal'
+                  ? 'bg-[#deb026] text-[#18181b] border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b]'
+                  : 'bg-white text-slate-800 hover:text-[#18181b] hover:bg-[#faf8f2] border-2 border-slate-200 hover:border-[#18181b]'
               } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
               title={t.label}
             >
-              <span className="mb-1">{t.icon}</span>
-              <span className="text-[11px] truncate w-full">{t.label}</span>
+              <span className="shrink-0">{t.icon}</span>
+              <span className="truncate">{t.label}</span>
             </button>
           );
         })}

@@ -1,7 +1,7 @@
 import { QRLogoConfig } from '../types/qrLogo';
 import { buildVCardString } from './vcard';
 
-export function getEffectivePayload(config: QRLogoConfig): string {
+export function getRawContentPayload(config: QRLogoConfig): string {
   const type = config.contentType || (config.payloadMode === 'vcard' ? 'vcard' : 'url');
 
   if (type === 'vcard' && config.vcardData) {
@@ -52,7 +52,25 @@ export function getEffectivePayload(config: QRLogoConfig): string {
   return config.payload?.trim() || '';
 }
 
+export function getContentDataForSync(config: QRLogoConfig): any {
+  const type = config.contentType || 'url';
+  if (type === 'vcard') return config.vcardData || {};
+  if (type === 'wifi') return config.wifiData || {};
+  if (type === 'whatsapp') return config.whatsappData || {};
+  if (type === 'email') return config.emailData || {};
+  if (type === 'sms') return config.smsData || {};
+  if (type === 'text') return { text: config.plainText || '' };
+  return { url: config.payload || '' };
+}
+
+export function getEffectivePayload(config: QRLogoConfig): string {
+  if (config.isDynamic && config.dynamicShortUrl) {
+    return config.dynamicShortUrl;
+  }
+  return getRawContentPayload(config);
+}
+
 export function isConfigContentValid(config: QRLogoConfig): boolean {
-  const payload = getEffectivePayload(config);
+  const payload = getRawContentPayload(config);
   return Boolean(payload && payload.length > 0);
 }

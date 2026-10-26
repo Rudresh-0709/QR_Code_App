@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "properties": {
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "APPROVE",
+        "CHANGES_REQUESTED",
+        "INCONCLUSIVE"
+      ]
+    },
+    "report": {
+      "type": "string"
+    },
+    "next_instructions": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "verdict",
+    "report",
+    "next_instructions"
+  ],
+  "additionalProperties": false
+}

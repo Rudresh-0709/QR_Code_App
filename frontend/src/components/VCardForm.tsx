@@ -99,15 +99,15 @@ export const VCardForm: React.FC<VCardFormProps> = ({
   return (
     <div className="vcard-form-container space-y-3 pt-1">
       {/* Format Selection & Fast Scan Tip */}
-      <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200">
+      <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#fcfbf7] border-2 border-[#18181b]">
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-slate-600">Card Format:</span>
+          <span className="text-[11px] font-bold text-[#18181b]">Card Format:</span>
           <button
             type="button"
-            className={`px-2 py-0.5 rounded text-[11px] font-medium transition-all ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
               cardFormat === 'vcard'
-                ? 'bg-indigo-600 text-white shadow-2xs font-bold'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                ? 'bg-[#deb026] text-[#18181b] border-2 border-[#18181b] shadow-2xs'
+                : 'bg-white text-slate-700 hover:text-[#18181b] hover:bg-[#faf8f2] border-2 border-slate-200'
             }`}
             onClick={() => handleFormatChange('vcard')}
             disabled={disabled}
@@ -116,50 +116,50 @@ export const VCardForm: React.FC<VCardFormProps> = ({
           </button>
           <button
             type="button"
-            className={`px-2 py-0.5 rounded text-[11px] font-medium transition-all flex items-center gap-1 ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
               cardFormat === 'mecard'
-                ? 'bg-indigo-600 text-white shadow-2xs font-bold'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                ? 'bg-[#deb026] text-[#18181b] border-2 border-[#18181b] shadow-2xs'
+                : 'bg-white text-slate-700 hover:text-[#18181b] hover:bg-[#faf8f2] border-2 border-slate-200'
             }`}
             onClick={() => handleFormatChange('mecard')}
             disabled={disabled}
           >
-            <Zap size={11} className={cardFormat === 'mecard' ? 'text-amber-300' : 'text-amber-500'} />
+            <Zap size={11} aria-hidden="true" className="text-[#18181b]" />
             <span>MECARD (Fast Scan)</span>
           </button>
         </div>
-        <span className="text-[10px] text-slate-500 hidden sm:inline">
+        <span className="text-[10px] text-slate-600 font-bold hidden sm:inline">
           {cardFormat === 'mecard' ? '35% fewer modules' : 'Standard RFC 2426'}
         </span>
       </div>
 
       {/* Action Toolbar */}
-      <div className="flex items-center justify-between flex-wrap gap-2 pb-1 border-b border-slate-100">
-        <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-          <Contact size={14} className="text-indigo-600" />
+      <div className="flex items-center justify-between flex-wrap gap-2 pb-1 border-b border-slate-200">
+        <div className="flex items-center gap-1.5 text-xs text-slate-700 font-bold">
+          <Contact size={14} aria-hidden="true" className="text-[#18181b]" />
           <span>Electronic Business Card (vCard 3.0)</span>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="text-xs px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center gap-1 transition-colors shadow-2xs"
+            className="text-xs px-2.5 py-1 rounded-xl border-2 border-slate-200 hover:border-[#18181b] bg-white hover:bg-[#faf8f2] text-slate-800 font-bold flex items-center gap-1 transition-all shadow-2xs"
             onClick={handleLoadSample}
             disabled={disabled}
             title="Load sample contact information"
           >
-            <Sparkles size={12} className="text-amber-500" />
+            <Sparkles size={12} aria-hidden="true" className="text-amber-500" />
             <span>Sample Contact</span>
           </button>
 
           <button
             type="button"
-            className="text-xs px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 flex items-center gap-1 transition-colors shadow-2xs"
+            className="text-xs px-2.5 py-1 rounded-xl border-2 border-slate-200 hover:border-[#18181b] bg-white hover:bg-[#faf8f2] text-slate-800 font-bold flex items-center gap-1 transition-all shadow-2xs"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled}
             title="Import existing .vcf / .vcard file"
           >
-            <Upload size={12} className="text-indigo-600" />
+            <Upload size={12} aria-hidden="true" className="text-slate-800" />
             <span>Load .vcf File</span>
           </button>
 
@@ -174,12 +174,12 @@ export const VCardForm: React.FC<VCardFormProps> = ({
           {hasData && (
             <button
               type="button"
-              className="text-xs px-2 py-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+              className="text-xs px-2 py-1 rounded-xl border-2 border-slate-200 hover:border-rose-500 text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
               onClick={handleClear}
               disabled={disabled}
               title="Clear all fields"
             >
-              <Trash2 size={13} />
+              <Trash2 size={13} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -333,26 +333,26 @@ export const VCardForm: React.FC<VCardFormProps> = ({
       </div>
 
       {/* Quick Summary Pill & Fast Scan Tip */}
-      <div className="space-y-1.5 pt-1">
+      <div className="space-y-2 pt-1">
         {hasData && (
-          <div className="p-2 rounded-lg bg-indigo-50/70 border border-indigo-100 flex items-center justify-between text-xs text-indigo-900">
+          <div className="p-3 rounded-xl bg-white border-2 border-[#18181b] shadow-2xs flex items-center justify-between text-xs text-[#18181b]">
             <div className="flex items-center gap-1.5 truncate">
-              <CheckCircle2 size={14} className="text-indigo-600 shrink-0" />
-              <span className="font-medium truncate">
+              <CheckCircle2 size={15} aria-hidden="true" className="text-emerald-700 shrink-0" />
+              <span className="font-bold truncate">
                 {fullName || vcardData.company || 'Contact Card'}
                 {vcardData.jobTitle ? ` (${vcardData.jobTitle})` : ''}
               </span>
             </div>
-            <span className="text-[10px] uppercase font-bold text-indigo-600 bg-white px-1.5 py-0.5 rounded border border-indigo-200 shrink-0">
+            <span className="text-[10px] uppercase font-extrabold text-[#18181b] bg-[#fed766] px-2 py-0.5 rounded-full border border-[#18181b] shrink-0">
               {cardFormat === 'mecard' ? 'MECARD' : 'vCard 3.0'}
             </span>
           </div>
         )}
 
-        <div className="p-2.5 rounded-lg bg-amber-50/80 border border-amber-200/90 flex items-start gap-2 text-[11px] text-amber-900 leading-snug">
-          <Zap size={14} className="text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-3 rounded-xl bg-[#fffdf5] border-2 border-[#18181b] flex items-start gap-2 text-xs text-slate-800 leading-snug">
+          <Zap size={15} aria-hidden="true" className="text-amber-600 shrink-0 mt-0.5" />
           <div>
-            <strong>Camera Scan Tip:</strong> For instant mobile scanning across all iPhones and Android devices, keep only essential fields (Name, Phone, Email, Company) and use <strong>Balanced Mode</strong> so phone cameras lock on in under 1 second.
+            <strong className="text-[#18181b]">Camera Scan Tip:</strong> For instant mobile scanning across all iPhones and Android devices, keep only essential fields (Name, Phone, Email, Company) and use <strong>Balanced Mode</strong> so phone cameras lock on in under 1 second.
           </div>
         </div>
       </div>

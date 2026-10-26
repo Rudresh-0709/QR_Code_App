@@ -1,4 +1,11 @@
-import { QRLogoConfig, QRLogoGenerationResult, TileSizeLimits, VCardContactData } from '../types/qrLogo';
+import {
+  QRLogoConfig,
+  QRLogoGenerationResult,
+  TileSizeLimits,
+  VCardContactData,
+  DynamicQRItem,
+  DynamicAnalyticsData,
+} from '../types/qrLogo';
 
 const API_BASE = ''; // Uses Vite proxy in development or relative path in production
 
@@ -335,5 +342,100 @@ export const qrLogoApi = {
 
     const data = (await response.json()) as QRLogoGenerationResult;
     return data;
+  },
+
+  /**
+   * Create a dynamic QR code record supporting all content types with live scan tracking.
+   */
+  async createDynamicQR(payload: {
+    destination_url?: string;
+    content_type?: string;
+    content_data?: any;
+    title?: string;
+    slug?: string;
+    tier?: 'free' | 'pro';
+  }): Promise<DynamicQRItem> {
+    const res = await fetch(`${API_BASE}/api/dynamic/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to create dynamic QR' }));
+      throw new QRLogoApiError(err.detail || 'Failed to create dynamic QR', res.status);
+    }
+    return res.json();
+  },
+
+  /**
+   * List all dynamic QR codes created on the instance.
+   */
+  async listDynamicQRs(): Promise<DynamicQRItem[]> {
+    const res = await fetch(`${API_BASE}/api/dynamic/list`);
+    if (!res.ok) {
+      throw new QRLogoApiError('Failed to list dynamic QR codes', res.status);
+    }
+    return res.json();
+  },
+
+  /**
+   * Get single dynamic QR metadata.
+   */
+  async getDynamicQR(slug: string): Promise<DynamicQRItem> {
+    const res = await fetch(`${API_BASE}/api/dynamic/${slug}`);
+    if (!res.ok) {
+      throw new QRLogoApiError(`Failed to fetch dynamic QR '${slug}'`, res.status);
+    }
+    return res.json();
+  },
+
+  /**
+   * Update destination URL or metadata without needing to re-render the QR graphic.
+   */
+  async updateDynamicQR(
+    slug: string,
+    payload: {
+      destination_url?: string;
+      content_type?: string;
+      content_data?: any;
+      title?: string;
+      is_active?: boolean;
+      tier?: 'free' | 'pro';
+    }
+  ): Promise<DynamicQRItem> {
+    const res = await fetch(`${API_BASE}/api/dynamic/${slug}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to update dynamic QR' }));
+      throw new QRLogoApiError(err.detail || 'Failed to update dynamic QR', res.status);
+    }
+    return res.json();
+  },
+
+  /**
+   * Retrieve aggregate scan metrics, timeline, and breakdown for a dynamic QR code.
+   */
+  async getDynamicAnalytics(slug: string): Promise<DynamicAnalyticsData> {
+    const res = await fetch(`${API_BASE}/api/dynamic/${slug}/analytics`);
+    if (!res.ok) {
+      throw new QRLogoApiError(`Failed to fetch analytics for '${slug}'`, res.status);
+    }
+    return res.json();
+  },
+
+  /**
+   * Delete dynamic QR code and associated scan events.
+   */
+  async deleteDynamicQR(slug: string): Promise<{ status: string; slug: string }> {
+    const res = await fetch(`${API_BASE}/api/dynamic/${slug}`, {
+      method: 'DELETE',
+    });
+    if (!res.ok) {
+      throw new QRLogoApiError(`Failed to delete dynamic QR '${slug}'`, res.status);
+    }
+    return res.json();
   },
 };

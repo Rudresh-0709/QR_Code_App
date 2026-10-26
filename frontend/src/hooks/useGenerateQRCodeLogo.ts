@@ -5,10 +5,11 @@ import {
   DownloadFormat,
   TileSizeLimits,
   ArtisticPreset,
+  DynamicQRItem,
 } from '../types/qrLogo';
 import { qrLogoApi, QRLogoApiError } from '../services/qrLogoApi';
 import { calculateSmartTileLimits } from '../utils/qrLimits';
-import { getEffectivePayload } from '../utils/payload';
+import { getEffectivePayload, getContentDataForSync } from '../utils/payload';
 
 function computeConfigSnapshot(config: QRLogoConfig, logoFile: File | null): string {
   return JSON.stringify({
@@ -16,6 +17,9 @@ function computeConfigSnapshot(config: QRLogoConfig, logoFile: File | null): str
     contentType: config.contentType,
     payloadMode: config.payloadMode,
     payload: getEffectivePayload(config),
+    isDynamic: config.isDynamic,
+    dynamicSlug: config.dynamicSlug,
+    dynamicTier: config.dynamicTier,
     centerLogoConfig: config.centerLogoConfig,
     ctaFrameConfig: config.ctaFrameConfig,
     bodyStyle: config.bodyStyle,
@@ -43,6 +47,8 @@ export const DEFAULT_CONFIG: QRLogoConfig = {
   contentType: 'url',
   payload: 'https://example.com/rewards',
   payloadMode: 'url',
+  isDynamic: false,
+  dynamicTier: 'free',
   centerLogoConfig: {
     centerStyle: 'badge',
     logoShape: 'circle',
@@ -254,9 +260,47 @@ export function useGenerateQRCodeLogo() {
       return;
     }
 
-    const effectivePayload = getEffectivePayload(config);
+    let payloadToEncode = getEffectivePayload(config);
 
-    if (!effectivePayload || !effectivePayload.trim()) {
+    // If dynamic tracking is enabled, create or update dynamic short URL record first
+    if (config.isDynamic) {
+      try {
+        const contentData = getContentDataForSync(config);
+        const contentType = config.contentType || 'url';
+        let dynamicItem: DynamicQRItem;
+
+        if (config.dynamicSlug) {
+          dynamicItem = await qrLogoApi.updateDynamicQR(config.dynamicSlug, {
+            content_type: contentType,
+            content_data: contentData,
+            title: config.dynamicTitle || `${contentType.toUpperCase()} Campaign`,
+            tier: config.dynamicTier || 'free',
+          });
+        } else {
+          dynamicItem = await qrLogoApi.createDynamicQR({
+            content_type: contentType,
+            content_data: contentData,
+            title: config.dynamicTitle || `${contentType.toUpperCase()} Campaign`,
+            tier: config.dynamicTier || 'free',
+          });
+        }
+
+        updateConfig({
+          dynamicSlug: dynamicItem.slug,
+          dynamicShortUrl: dynamicItem.short_url,
+          dynamicScans: dynamicItem.total_scans,
+        });
+
+        payloadToEncode = dynamicItem.short_url.startsWith('http')
+          ? dynamicItem.short_url
+          : `${window.location.origin}${dynamicItem.short_url}`;
+      } catch (dynamicErr: any) {
+        setError(`Failed to create dynamic QR tracking link: ${dynamicErr?.message || 'Error'}`);
+        return;
+      }
+    }
+
+    if (!payloadToEncode || !payloadToEncode.trim()) {
       setError('Please enter required content information for your selected QR type.');
       return;
     }
@@ -270,7 +314,7 @@ export function useGenerateQRCodeLogo() {
 
       if (isCenterMode || isClassicMode) {
         const data = await qrLogoApi.generateCenterLogoQR(
-          effectivePayload,
+          payloadToEncode,
           isClassicMode ? null : logoFile,
           config
         );
@@ -289,7 +333,7 @@ export function useGenerateQRCodeLogo() {
         }
         const data = await qrLogoApi.generate(logoFile!, {
           ...config,
-          payload: effectivePayload,
+          payload: payloadToEncode,
           tileSize: effectiveTileSize,
         });
         if (currentSeq !== requestSeqRef.current) return;
@@ -395,6 +439,15 @@ export function useGenerateQRCodeLogo() {
     resetResult: () => {
       setResult(null);
       setLastGeneratedKey(null);
+    },
+    resetAll: () => {
+      setConfig(DEFAULT_CONFIG);
+      setLogoFileState(null);
+      setLogoPreviewUrl(null);
+      setLogoDimensions(null);
+      setResult(null);
+      setLastGeneratedKey(null);
+      setError(null);
     },
   };
 }

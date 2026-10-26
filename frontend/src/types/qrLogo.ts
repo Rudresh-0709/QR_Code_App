@@ -57,6 +57,59 @@ export interface CTAFrameConfig {
   ctaFrameBgColor: string;
 }
 
+export interface DynamicQRItem {
+  id: number;
+  slug: string;
+  title: string;
+  content_type?: string;
+  destination_url: string;
+  content_data?: any;
+  short_url: string;
+  tier: 'free' | 'pro';
+  is_active: boolean;
+  total_scans: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnalyticsBreakdown {
+  name: string;
+  count: number;
+  percentage: number;
+}
+
+export interface ScanTimelinePoint {
+  date: string;
+  scans: number;
+}
+
+export interface RecentScanRecord {
+  id: number;
+  scanned_at: string;
+  device_type: string;
+  os: string;
+  browser: string;
+  country: string;
+  city: string;
+}
+
+export interface DynamicAnalyticsData {
+  slug: string;
+  title: string;
+  destination_url: string;
+  tier: string;
+  is_active: boolean;
+  created_at: string;
+  total_scans: number;
+  unique_scans: number;
+  daily_timeline: ScanTimelinePoint[];
+  devices: AnalyticsBreakdown[];
+  operating_systems: AnalyticsBreakdown[];
+  browsers: AnalyticsBreakdown[];
+  top_countries: AnalyticsBreakdown[];
+  recent_scans: RecentScanRecord[];
+}
+
 export interface VCardContactData {
   firstName: string;
   lastName: string;
@@ -176,6 +229,12 @@ export interface QRLogoConfig {
   // SaaS Studio & Center Logo Additions
   studioMode?: StudioMode;
   contentType?: ContentType;
+  isDynamic?: boolean;
+  dynamicSlug?: string;
+  dynamicTitle?: string;
+  dynamicTier?: 'free' | 'pro';
+  dynamicShortUrl?: string;
+  dynamicScans?: number;
   wifiData?: WiFiData;
   whatsappData?: WhatsAppData;
   emailData?: EmailData;

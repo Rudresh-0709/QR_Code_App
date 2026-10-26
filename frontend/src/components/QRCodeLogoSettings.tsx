@@ -1,12 +1,9 @@
 import React, { useState, useRef } from 'react';
 import {
-  Sparkles,
   ChevronDown,
   ChevronUp,
   Wand2,
   Upload,
-  Link,
-  FileImage,
   X,
   Grid,
   Sliders,
@@ -14,9 +11,9 @@ import {
   Palette,
   Maximize2,
   CircleDot,
-  Contact,
-  Globe,
-  Zap,
+  Tag,
+  Target,
+  Sparkles,
 } from 'lucide-react';
 import {
   QRLogoConfig,
@@ -31,17 +28,13 @@ import {
   GradientType,
   GradientStop,
   FillMode,
-  VCardContactData,
 } from '../types/qrLogo';
-import { buildVCardString, buildMECARDString } from '../utils/vcard';
-import { VCardForm } from './VCardForm';
 import { QRCodeTileSizeControl } from './QRCodeTileSizeControl';
 import { BodyShapeGallery } from './BodyShapeGallery';
 import { EyeFrameGallery } from './EyeFrameGallery';
 import { EyeBallGallery } from './EyeBallGallery';
 import { ColorModeSelector } from './ColorModeSelector';
 import { QRPresetSelector } from './QRPresetSelector';
-import { ModeSelector } from './ModeSelector';
 import { ContentTypeSelector } from './ContentTypeSelector';
 import { PayloadForms } from './PayloadForms';
 import { CenterLogoSettings } from './CenterLogoSettings';
@@ -72,15 +65,12 @@ export const QRCodeLogoSettings: React.FC<QRCodeLogoSettingsProps> = ({
 }) => {
   const [openSections, setOpenSections] = useState<{ [key: string]: boolean }>({
     presets: false,
-    content: true,
-    centerLogo: true,
+    colorMode: false,
+    shapes: false,
+    centerFraming: false,
     ctaFrame: false,
-    genMode: true,
-    size: true,
-    body: true,
-    eyeFrame: false,
-    eyeBall: false,
-    colorMode: true,
+    genMode: false,
+    size: false,
     advanced: false,
   });
 
@@ -102,198 +92,346 @@ export const QRCodeLogoSettings: React.FC<QRCodeLogoSettingsProps> = ({
     }
   };
 
-  const currentVCard: VCardContactData = config.vcardData || {
-    firstName: '',
-    lastName: '',
-    phone: '',
-    email: '',
-    company: '',
-    jobTitle: '',
-    website: '',
-    address: '',
-  };
+  const isShapeMode = config.studioMode === 'shape_silhouette';
 
-  const isVCardMode = config.payloadMode === 'vcard';
-
-  const handleModeSwitch = (mode: 'url' | 'vcard') => {
-    if (mode === 'vcard') {
-      const vcardStr = buildVCardString(currentVCard);
-      onChange({
-        payloadMode: 'vcard',
-        payload: vcardStr,
-        vcardData: currentVCard,
-        ...(config.generationMode === 'artistic' ? { generationMode: 'balanced' } : {}),
-        tileSize: Math.max(config.tileSize, 130),
-      });
-    } else {
-      let nextPayload = config.payload;
-      if (nextPayload.startsWith('BEGIN:VCARD') || nextPayload.startsWith('MECARD:')) {
-        nextPayload = currentVCard.website || 'https://lotus.example';
-      }
-      onChange({
-        payloadMode: 'url',
-        payload: nextPayload,
-      });
-    }
-  };
-
-  const [cardFormat, setCardFormat] = useState<'vcard' | 'mecard'>('vcard');
-
-  const handleVCardUpdate = (updated: VCardContactData, format: 'vcard' | 'mecard' = cardFormat) => {
-    setCardFormat(format);
-    const payloadStr = format === 'mecard' ? buildMECARDString(updated) : buildVCardString(updated);
-    onChange({
-      vcardData: updated,
-      payload: payloadStr,
-    });
-  };
+  // Extract preview colors for the "Colors & style" accordion badge
+  const previewColor1 = config.colorMode === 'custom' ? config.solidColor || '#18181b' : '#1b3a28';
+  const previewColor2 = config.eyeFrameColor || '#4d7c58';
+  const previewColor3 = '#deb026';
 
   return (
-    <div className="settings-container">
-      {/* SaaS Studio Mode Switcher */}
-      <ModeSelector
-        currentMode={config.studioMode || 'center_logo'}
-        onModeChange={(mode) => onChange({ studioMode: mode })}
-        disabled={disabled}
-      />
+    <div className="flex flex-col gap-5">
+      {/* 1. TOP-LEVEL PRIMARY CONTROLS (Directly visible matching Reference 1 UI Concept) */}
+      <div className="flex flex-col gap-4">
+        {/* Content Type Selector (4x2 grid of pills) */}
+        <ContentTypeSelector
+          currentType={config.contentType || 'url'}
+          onTypeChange={(type) => onChange({ contentType: type })}
+          disabled={disabled}
+        />
 
-      {config.studioMode !== 'shape_silhouette' ? (
-        <>
-          {/* SECTION 1: Content Selection */}
+        {/* Active Content Payload Input (Website URL, Wi-Fi, vCard, etc.) */}
+        <PayloadForms
+          contentType={config.contentType || 'url'}
+          url={config.payload}
+          onUrlChange={(url) => onChange({ payload: url })}
+          vcardData={config.vcardData}
+          onVCardChange={(vcardData) => onChange({ vcardData })}
+          wifiData={config.wifiData}
+          onWiFiChange={(wifiData) => onChange({ wifiData })}
+          whatsappData={config.whatsappData}
+          onWhatsAppChange={(whatsappData) => onChange({ whatsappData })}
+          emailData={config.emailData}
+          onEmailChange={(emailData) => onChange({ emailData })}
+          smsData={config.smsData}
+          onSMSChange={(smsData) => onChange({ smsData })}
+          plainText={config.plainText}
+          onPlainTextChange={(plainText) => onChange({ plainText })}
+          disabled={disabled}
+        />
+
+        {/* Your Logo Upload Section (Matching Reference 1 exactly) */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-xs font-extrabold text-[#18181b] flex items-center gap-1.5">
+              <span>Your logo</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-[#deb026]" />
+            </label>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-slate-300 text-slate-600 bg-white shadow-2xs">
+              Optional
+            </span>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0] || null;
+              onLogoFileSelect(file);
+            }}
+          />
+
+          {logoPreviewUrl ? (
+            <div className="flex items-center justify-between p-3.5 bg-white rounded-2xl border-2 border-slate-200 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center overflow-hidden">
+                  <img
+                    src={logoPreviewUrl}
+                    alt="Logo preview"
+                    className="max-w-full max-h-full object-contain"
+                  />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-900 truncate max-w-[200px]">
+                    {logoFile?.name || 'Selected Logo'}
+                  </p>
+                  <p className="text-[11px] text-emerald-700 font-medium">Ready for QR composition</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="text-xs px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-lg transition-colors border border-slate-200 cursor-pointer"
+                >
+                  Change
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLogoFileSelect(null)}
+                  className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                  title="Remove logo"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+                onDragLeave={() => setIsDragOver(false)}
+                onDrop={handleFileDrop}
+                className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all flex flex-col items-center justify-center gap-1.5 ${
+                  isDragOver ? 'border-[#18181b] bg-[#faf8f2]' : 'border-[#deb026] bg-[#fffdf5]/80 hover:bg-[#fffdf5] hover:border-[#18181b]'
+                }`}
+              >
+                <div className="w-11 h-11 rounded-full bg-white border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] flex items-center justify-center text-[#18181b] mb-1">
+                  <Upload size={18} />
+                </div>
+                <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                  Drop your logo here, or <span className="underline font-bold text-slate-900">browse files</span>.
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Use a clear image for the best result.
+                </p>
+              </div>
+
+              <div className="mt-2.5">
+                <button
+                  type="button"
+                  onClick={onLoadSampleLogo}
+                  disabled={disabled}
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl border-2 border-slate-200 hover:border-[#18181b] bg-white text-xs font-bold text-slate-800 transition-all shadow-[2px_2px_0px_#18181b] hover:translate-x-[1px] hover:translate-y-[1px] cursor-pointer"
+                >
+                  <span className="w-5 h-5 rounded-lg bg-emerald-50 border border-emerald-300 flex items-center justify-center text-xs">
+                    🍃
+                  </span>
+                  <span>Try a sample</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 2. COLLAPSIBLE ACCORDIONS (Styled with clean ink borders, right chevrons, and color badges) */}
+      <div className="flex flex-col gap-2.5 pt-1">
+        {/* Silhouette 1-Click Artistic Presets */}
+        {isShapeMode && (
           <div className="settings-card">
             <button
               type="button"
+              id="accordion-header-presets"
+              aria-expanded={openSections.presets}
+              aria-controls="accordion-panel-presets"
               className="settings-card-header"
-              onClick={() => toggleSection('content')}
+              onClick={() => toggleSection('presets')}
             >
               <div className="card-header-left">
-                <div className="step-badge">1</div>
-                <span className="font-semibold text-slate-800">QR Content</span>
-                <span className="badge-pill ml-2 uppercase text-[10px]">
-                  {config.contentType || 'Website'}
-                </span>
+                <Wand2 size={16} aria-hidden="true" className="text-amber-500" />
+                <span className="font-bold text-xs sm:text-sm text-slate-900">1-Click Artistic Presets</span>
               </div>
-              {openSections.content ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              <div className="flex items-center gap-2">
+                <span className="badge-pill">Styles</span>
+                {openSections.presets ? <ChevronUp size={16} aria-hidden="true" className="text-slate-500" /> : <ChevronDown size={16} aria-hidden="true" className="text-slate-500" />}
+              </div>
             </button>
 
-            {openSections.content && (
-              <div className="settings-card-body">
-                <ContentTypeSelector
-                  currentType={config.contentType || 'url'}
-                  onTypeChange={(type) => onChange({ contentType: type })}
-                  disabled={disabled}
-                />
-                <PayloadForms
-                  contentType={config.contentType || 'url'}
-                  url={config.payload}
-                  onUrlChange={(url) => onChange({ payload: url })}
-                  vcardData={config.vcardData}
-                  onVCardChange={(vcardData) => onChange({ vcardData })}
-                  wifiData={config.wifiData}
-                  onWiFiChange={(wifiData) => onChange({ wifiData })}
-                  whatsappData={config.whatsappData}
-                  onWhatsAppChange={(whatsappData) => onChange({ whatsappData })}
-                  emailData={config.emailData}
-                  onEmailChange={(emailData) => onChange({ emailData })}
-                  smsData={config.smsData}
-                  onSMSChange={(smsData) => onChange({ smsData })}
-                  plainText={config.plainText}
-                  onPlainTextChange={(plainText) => onChange({ plainText })}
+            {openSections.presets && (
+              <div
+                id="accordion-panel-presets"
+                role="region"
+                aria-labelledby="accordion-header-presets"
+                className="settings-card-body"
+              >
+                <QRPresetSelector
+                  currentConfig={config}
+                  onApplyPreset={onApplyPreset}
                   disabled={disabled}
                 />
               </div>
             )}
           </div>
+        )}
 
-          {/* SECTION 2: Center Brand Logo (Only in center_logo mode) */}
-          {config.studioMode === 'center_logo' && (
-            <div className="settings-card">
-              <button
-                type="button"
-                className="settings-card-header"
-                onClick={() => toggleSection('centerLogo')}
-              >
-                <div className="card-header-left">
-                  <div className="step-badge">2</div>
-                  <span className="font-semibold text-slate-800">Center Brand Logo</span>
-                  {logoFile && <span className="badge-pill ml-2">Logo Loaded</span>}
-                </div>
-                {openSections.centerLogo ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-              </button>
+        {/* ACCORDION 1: Colors & Style (Signature with color dots preview) */}
+        <div className="settings-card">
+          <button
+            type="button"
+            id="accordion-header-colorMode"
+            aria-expanded={openSections.colorMode}
+            aria-controls="accordion-panel-colorMode"
+            className="settings-card-header"
+            onClick={() => toggleSection('colorMode')}
+          >
+            <div className="card-header-left">
+              <Palette size={16} aria-hidden="true" className="text-slate-700" />
+              <span className="font-bold text-xs sm:text-sm text-slate-900">Colors & style</span>
+            </div>
+            <div className="flex items-center gap-2.5">
+              {/* 3 Color Dots Preview */}
+              <div className="flex items-center gap-1.5" aria-hidden="true">
+                <span className="w-3.5 h-3.5 rounded-full border border-black/10 inline-block shadow-2xs" style={{ backgroundColor: previewColor1 }} />
+                <span className="w-3.5 h-3.5 rounded-full border border-black/10 inline-block shadow-2xs" style={{ backgroundColor: previewColor2 }} />
+                <span className="w-3.5 h-3.5 rounded-full border border-black/10 inline-block shadow-2xs" style={{ backgroundColor: previewColor3 }} />
+              </div>
+              {openSections.colorMode ? <ChevronUp size={16} aria-hidden="true" className="text-slate-500" /> : <ChevronDown size={16} aria-hidden="true" className="text-slate-500" />}
+            </div>
+          </button>
 
-              {openSections.centerLogo && (
-                <div className="settings-card-body">
-                  <CenterLogoSettings
-                    config={config.centerLogoConfig || {
-                      centerStyle: 'badge',
-                      logoShape: 'circle',
-                      logoSizeRatio: 0.22,
-                      logoPaddingModules: 1.5,
-                      moduleScale: 1.0,
-                    }}
-                    onChange={(partial) => {
-                      const updated = {
-                        ...(config.centerLogoConfig || {
-                          centerStyle: 'badge',
-                          logoShape: 'circle',
-                          logoSizeRatio: 0.22,
-                          logoPaddingModules: 1.5,
-                          moduleScale: 1.0,
-                        }),
-                        ...partial,
-                      };
-                      onChange({ centerLogoConfig: updated });
-                    }}
-                    onPresetChange={(_presetId, updates) => {
-                      const currentCenter: CenterLogoConfig = config.centerLogoConfig || {
-                        centerStyle: 'badge',
-                        logoShape: 'circle',
-                        logoSizeRatio: 0.22,
-                        logoPaddingModules: 1.5,
-                        moduleScale: 1.0,
-                      };
-                      const updatedCenter: CenterLogoConfig = {
-                        ...currentCenter,
-                        ...updates.centerLogoConfig,
-                      };
-                      onChange({
-                        centerLogoConfig: updatedCenter,
-                        ...(updates.bodyStyle ? { bodyStyle: updates.bodyStyle } : {}),
-                        ...(updates.eyeFrameStyle ? { eyeFrameStyle: updates.eyeFrameStyle } : {}),
-                        ...(updates.eyeBallStyle ? { eyeBallStyle: updates.eyeBallStyle } : {}),
-                      });
-                    }}
-                    logoFile={logoFile}
-                    logoPreviewUrl={logoPreviewUrl}
-                    onLogoFileSelect={onLogoFileSelect}
-                    disabled={disabled}
-                  />
-                </div>
-              )}
+          {openSections.colorMode && (
+            <div
+              id="accordion-panel-colorMode"
+              role="region"
+              aria-labelledby="accordion-header-colorMode"
+              className="settings-card-body"
+            >
+              <ColorModeSelector
+                colorMode={config.colorMode}
+                customColorType={config.customColorType}
+                solidColor={config.solidColor}
+                gradientType={config.gradientType}
+                gradientAngle={config.gradientAngle}
+                gradientStops={config.gradientStops}
+                originalColorSaturation={config.originalColorSaturation}
+                originalColorBrightness={config.originalColorBrightness}
+                originalColorContrast={config.originalColorContrast}
+                originalColorSmoothing={config.originalColorSmoothing}
+                hasLogo={Boolean(logoFile)}
+                eyeFrameColor={config.eyeFrameColor}
+                eyeBallColor={config.eyeBallColor}
+                onEyeFrameColorChange={(c) => onChange({ eyeFrameColor: c })}
+                onEyeBallColorChange={(c) => onChange({ eyeBallColor: c })}
+                onColorModeChange={(colorMode: ColorMode) => onChange({ colorMode })}
+                onCustomColorTypeChange={(customColorType: CustomColorType) => onChange({ customColorType })}
+                onSolidColorChange={(solidColor) => onChange({ solidColor })}
+                onGradientTypeChange={(gradientType: GradientType) => onChange({ gradientType })}
+                onGradientAngleChange={(gradientAngle) => onChange({ gradientAngle })}
+                onGradientStopsChange={(gradientStops: GradientStop[]) => onChange({ gradientStops })}
+                onOriginalColorParamsChange={(params) => {
+                  const patch: Partial<QRLogoConfig> = {};
+                  if (params.saturation !== undefined) patch.originalColorSaturation = params.saturation;
+                  if (params.brightness !== undefined) patch.originalColorBrightness = params.brightness;
+                  if (params.contrast !== undefined) patch.originalColorContrast = params.contrast;
+                  if (params.smoothing !== undefined) patch.originalColorSmoothing = params.smoothing;
+                  onChange(patch);
+                }}
+              />
             </div>
           )}
+        </div>
 
-          {/* SECTION 3: CTA Frame Banner */}
+        {/* ACCORDION 2: Shapes & Eyes */}
+        <div className="settings-card">
+          <button
+            type="button"
+            id="accordion-header-shapes"
+            aria-expanded={openSections.shapes}
+            aria-controls="accordion-panel-shapes"
+            className="settings-card-header"
+            onClick={() => toggleSection('shapes')}
+          >
+            <div className="card-header-left">
+              <Shapes size={16} aria-hidden="true" className="text-slate-700" />
+              <span className="font-bold text-xs sm:text-sm text-slate-900">Shapes & markers</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="badge-pill-subtle capitalize">{config.bodyStyle.replace('_', ' ')}</span>
+              {openSections.shapes ? <ChevronUp size={16} aria-hidden="true" className="text-slate-500" /> : <ChevronDown size={16} aria-hidden="true" className="text-slate-500" />}
+            </div>
+          </button>
+
+          {openSections.shapes && (
+            <div
+              id="accordion-panel-shapes"
+              role="region"
+              aria-labelledby="accordion-header-shapes"
+              className="settings-card-body space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-bold text-slate-900 mb-2">QR Body Shape</label>
+                <BodyShapeGallery
+                  selectedStyle={config.bodyStyle}
+                  rounding={config.bodyRounding}
+                  smoothing={config.smoothing}
+                  onStyleSelect={(bodyStyle: BodyShapeStyle) => onChange({ bodyStyle })}
+                  onRoundingChange={(bodyRounding) => onChange({ bodyRounding, qrRounding: bodyRounding })}
+                  onSmoothingChange={(smoothing) => onChange({ smoothing })}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+                <div>
+                  <label className="block text-xs font-bold text-slate-900 mb-2 flex items-center gap-1.5">
+                    <Maximize2 size={13} aria-hidden="true" className="text-slate-600" />
+                    Eye Frame Shape
+                  </label>
+                  <EyeFrameGallery
+                    selectedStyle={config.eyeFrameStyle}
+                    onSelect={(eyeFrameStyle: EyeFrameStyle) => onChange({ eyeFrameStyle })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-900 mb-2 flex items-center gap-1.5">
+                    <CircleDot size={13} aria-hidden="true" className="text-slate-600" />
+                    Eye Ball Shape
+                  </label>
+                  <EyeBallGallery
+                    selectedStyle={config.eyeBallStyle}
+                    onSelect={(eyeBallStyle: EyeBallStyle) => onChange({ eyeBallStyle })}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ACCORDION 3: CTA Frame Banner (In center and classic modes) */}
+        {!isShapeMode && (
           <div className="settings-card">
             <button
               type="button"
+              id="accordion-header-ctaFrame"
+              aria-expanded={openSections.ctaFrame}
+              aria-controls="accordion-panel-ctaFrame"
               className="settings-card-header"
               onClick={() => toggleSection('ctaFrame')}
             >
               <div className="card-header-left">
-                <div className="step-badge">{config.studioMode === 'center_logo' ? '3' : '2'}</div>
-                <span className="font-semibold text-slate-800">CTA Frame Banner</span>
+                <Tag size={16} aria-hidden="true" className="text-slate-700" />
+                <span className="font-bold text-xs sm:text-sm text-slate-900">CTA Frame Banner</span>
+              </div>
+              <div className="flex items-center gap-2">
                 {config.ctaFrameConfig?.frameStyle && config.ctaFrameConfig.frameStyle !== 'none' && (
-                  <span className="badge-pill ml-2 uppercase text-[10px]">
+                  <span className="badge-pill uppercase text-[10px]">
                     {config.ctaFrameConfig.frameStyle.replace('_', ' ')}
                   </span>
                 )}
+                {openSections.ctaFrame ? <ChevronUp size={16} aria-hidden="true" className="text-slate-500" /> : <ChevronDown size={16} aria-hidden="true" className="text-slate-500" />}
               </div>
-              {openSections.ctaFrame ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </button>
 
             {openSections.ctaFrame && (
-              <div className="settings-card-body">
+              <div
+                id="accordion-panel-ctaFrame"
+                role="region"
+                aria-labelledby="accordion-header-ctaFrame"
+                className="settings-card-body"
+              >
                 <CTAFrameSettings
                   config={config.ctaFrameConfig || {
                     frameStyle: 'none',
@@ -318,736 +456,373 @@ export const QRCodeLogoSettings: React.FC<QRCodeLogoSettingsProps> = ({
               </div>
             )}
           </div>
-        </>
-      ) : (
-        <>
-          {/* Quick 1-Click Presets */}
-          <div className="settings-card highlight-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('presets')}
-        >
-          <div className="card-header-left">
-            <Wand2 className="section-icon text-amber-500" size={18} />
-            <span className="font-semibold text-slate-800">1-Click Artistic Presets</span>
-            <span className="badge-pill ml-2">Quick Styles</span>
-          </div>
-          {openSections.presets ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
+        )}
 
-        {openSections.presets && (
-          <div className="settings-card-body">
-            <QRPresetSelector
-              currentConfig={config}
-              onApplyPreset={onApplyPreset}
-              disabled={disabled}
-            />
+        {/* ACCORDION 4: Center Logo Framing (In center_logo mode) */}
+        {config.studioMode === 'center_logo' && (
+          <div className="settings-card">
+            <button
+              type="button"
+              id="accordion-header-centerFraming"
+              aria-expanded={openSections.centerFraming}
+              aria-controls="accordion-panel-centerFraming"
+              className="settings-card-header"
+              onClick={() => toggleSection('centerFraming')}
+            >
+              <div className="card-header-left">
+                <Target size={16} aria-hidden="true" className="text-slate-700" />
+                <span className="font-bold text-xs sm:text-sm text-slate-900">Center Logo Sizing & Framing</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="badge-pill-subtle text-[10px] capitalize">
+                  {config.centerLogoConfig?.centerStyle === 'watermark_dots' ? 'Micro-Dots' : 'Badge'}
+                </span>
+                {openSections.centerFraming ? <ChevronUp size={16} aria-hidden="true" className="text-slate-500" /> : <ChevronDown size={16} aria-hidden="true" className="text-slate-500" />}
+              </div>
+            </button>
+
+            {openSections.centerFraming && (
+              <div
+                id="accordion-panel-centerFraming"
+                role="region"
+                aria-labelledby="accordion-header-centerFraming"
+                className="settings-card-body"
+              >
+                <CenterLogoSettings
+                  config={config.centerLogoConfig || {
+                    centerStyle: 'badge',
+                    logoShape: 'circle',
+                    logoSizeRatio: 0.22,
+                    logoPaddingModules: 1.5,
+                    moduleScale: 1.0,
+                  }}
+                  onChange={(partial) => {
+                    const updated = {
+                      ...(config.centerLogoConfig || {
+                        centerStyle: 'badge',
+                        logoShape: 'circle',
+                        logoSizeRatio: 0.22,
+                        logoPaddingModules: 1.5,
+                        moduleScale: 1.0,
+                      }),
+                      ...partial,
+                    };
+                    onChange({ centerLogoConfig: updated });
+                  }}
+                  onPresetChange={(_presetId, updates) => {
+                    const currentCenter: CenterLogoConfig = config.centerLogoConfig || {
+                      centerStyle: 'badge',
+                      logoShape: 'circle',
+                      logoSizeRatio: 0.22,
+                      logoPaddingModules: 1.5,
+                      moduleScale: 1.0,
+                    };
+                    const updatedCenter: CenterLogoConfig = {
+                      ...currentCenter,
+                      ...updates.centerLogoConfig,
+                    };
+                    onChange({
+                      centerLogoConfig: updatedCenter,
+                      ...(updates.bodyStyle ? { bodyStyle: updates.bodyStyle } : {}),
+                      ...(updates.eyeFrameStyle ? { eyeFrameStyle: updates.eyeFrameStyle } : {}),
+                      ...(updates.eyeBallStyle ? { eyeBallStyle: updates.eyeBallStyle } : {}),
+                    });
+                  }}
+                  logoFile={logoFile}
+                  logoPreviewUrl={logoPreviewUrl}
+                  onLogoFileSelect={onLogoFileSelect}
+                  onLoadSampleLogo={onLoadSampleLogo}
+                  disabled={disabled}
+                />
+              </div>
+            )}
           </div>
         )}
-      </div>
 
-      {/* SECTION 1: Content & Logo */}
-      <div className="settings-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('content')}
-        >
-          <div className="card-header-left">
-            <div className="step-badge">1</div>
-            <span className="font-semibold text-slate-800">Content & Logo</span>
-            {logoFile && <span className="badge-pill ml-2">Logo Loaded</span>}
-          </div>
-          {openSections.content ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
+        {/* Silhouette Specific: Generation Mode & Tiling */}
+        {isShapeMode && (
+          <>
+            <div className="settings-card">
+              <button
+                type="button"
+                id="accordion-header-genMode"
+                aria-expanded={openSections.genMode}
+                aria-controls="accordion-panel-genMode"
+                className="settings-card-header"
+                onClick={() => toggleSection('genMode')}
+              >
+                <div className="card-header-left">
+                  <Sparkles size={16} aria-hidden="true" className="text-amber-600" />
+                  <span className="font-bold text-xs sm:text-sm text-slate-900">Generation Mode & Scan Safety</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="badge-pill capitalize text-[10px]">
+                    {config.generationMode.replace('_', ' ')}
+                  </span>
+                  {openSections.genMode ? <ChevronUp size={16} aria-hidden="true" className="text-slate-500" /> : <ChevronDown size={16} aria-hidden="true" className="text-slate-500" />}
+                </div>
+              </button>
 
-        {openSections.content && (
-          <div className="settings-card-body">
-            {/* Logo Upload Dropzone / Preview */}
-            <div className="form-group">
-              <div className="label-row">
-                <label>Upload Logo Silhouette Mask</label>
-                <span className="badge-pill">PNG Preferred</span>
-              </div>
-
-              {!logoFile ? (
+              {openSections.genMode && (
                 <div
-                  className={`dropzone ${isDragOver ? 'dragover' : ''}`}
-                  onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-                  onDragLeave={() => setIsDragOver(false)}
-                  onDrop={handleFileDrop}
-                  onClick={() => fileInputRef.current?.click()}
+                  id="accordion-panel-genMode"
+                  role="region"
+                  aria-labelledby="accordion-header-genMode"
+                  className="settings-card-body space-y-3"
                 >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                    className="hidden-file-input"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files.length > 0) {
-                        onLogoFileSelect(e.target.files[0]);
-                      }
-                    }}
-                  />
-                  <div className="dropzone-content">
-                    <div className="dropzone-icon-circle">
-                      <Upload size={22} className="text-indigo-600" />
-                    </div>
-                    <p className="dropzone-prompt">
-                      <strong>Click to upload</strong> or drag and drop logo PNG
-                    </p>
-                    <p className="dropzone-sub">
-                      Transparent PNG, SVG, or high-contrast silhouette
-                    </p>
-                  </div>
-
-                  <div className="sample-btn-container" onClick={(e) => e.stopPropagation()}>
-                    <span className="or-divider">or</span>
+                  <div className="grid grid-cols-1 gap-2.5">
+                    {/* Balanced Mode */}
                     <button
                       type="button"
-                      className="btn-sample"
-                      onClick={onLoadSampleLogo}
+                      onClick={() => onChange({ generationMode: 'balanced' })}
                       disabled={disabled}
+                      className={`p-3.5 rounded-2xl border-2 text-left transition-all ${
+                        config.generationMode === 'balanced'
+                          ? 'border-[#18181b] bg-[#fed766] shadow-[2px_2px_0px_#18181b] text-[#18181b] font-extrabold'
+                          : 'border-slate-200 hover:border-[#18181b] bg-white hover:bg-[#faf8f2] text-slate-800'
+                      }`}
                     >
-                      <Sparkles size={14} className="text-amber-500 mr-1.5" />
-                      Load Sample Lotus Logo
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-extrabold text-xs sm:text-sm text-[#18181b]">Balanced Mode (Recommended)</span>
+                        <span className="text-[10px] text-[#18181b] font-extrabold px-2 py-0.5 rounded-full border border-[#18181b] bg-white">Adaptive Scan</span>
+                      </div>
+                      <p className="text-[11px] text-slate-700 leading-relaxed font-medium">
+                        Preserves the repeated decorative mosaic while embedding an isolated scannable functional QR in the largest interior chamber.
+                      </p>
+                    </button>
+
+                    {/* Scan Priority Mode */}
+                    <button
+                      type="button"
+                      onClick={() => onChange({ generationMode: 'scan_priority' })}
+                      disabled={disabled}
+                      className={`p-3.5 rounded-2xl border-2 text-left transition-all ${
+                        config.generationMode === 'scan_priority'
+                          ? 'border-[#18181b] bg-[#fed766] shadow-[2px_2px_0px_#18181b] text-[#18181b] font-extrabold'
+                          : 'border-slate-200 hover:border-[#18181b] bg-white hover:bg-[#faf8f2] text-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-extrabold text-xs sm:text-sm text-[#18181b]">Scan Priority Mode</span>
+                        <span className="text-[10px] text-[#18181b] font-extrabold px-2 py-0.5 rounded-full border border-[#18181b] bg-white">Fastest Decode</span>
+                      </div>
+                      <p className="text-[11px] text-slate-700 leading-relaxed font-medium">
+                        Guaranteed quiet-zone clearance, high optical contrast, and clean binarizer separation for instant smartphone camera scanning.
+                      </p>
+                    </button>
+
+                    {/* Pure Artistic Mode */}
+                    <button
+                      type="button"
+                      onClick={() => onChange({ generationMode: 'artistic' })}
+                      disabled={disabled}
+                      className={`p-3.5 rounded-2xl border-2 text-left transition-all ${
+                        config.generationMode === 'artistic'
+                          ? 'border-[#18181b] bg-[#fed766] shadow-[2px_2px_0px_#18181b] text-[#18181b] font-extrabold'
+                          : 'border-slate-200 hover:border-[#18181b] bg-white hover:bg-[#faf8f2] text-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-extrabold text-xs sm:text-sm text-[#18181b]">Artistic Mode</span>
+                        <span className="text-[10px] text-[#18181b] font-extrabold px-2 py-0.5 rounded-full border border-[#18181b] bg-white">Pure Mosaic</span>
+                      </div>
+                      <p className="text-[11px] text-slate-700 leading-relaxed font-medium">
+                        Pure seamless repeating mosaic across the entire logo silhouette without quiet-zone cutouts.
+                      </p>
                     </button>
                   </div>
-                </div>
-              ) : (
-                <div className="file-preview-card">
-                  <div className="preview-thumb-box">
-                    {logoPreviewUrl ? (
-                      <img src={logoPreviewUrl} alt="Logo preview" className="preview-thumb-img" />
-                    ) : (
-                      <FileImage size={24} className="text-indigo-600" />
-                    )}
-                  </div>
-                  <div className="file-info-col">
-                    <div className="file-name-row">
-                      <FileImage size={15} className="text-indigo-600 mr-1" />
-                      <span className="file-name" title={logoFile.name}>
-                        {logoFile.name}
-                      </span>
-                    </div>
-                    <span className="file-size">
-                      {(logoFile.size / 1024).toFixed(1)} KB • Mask Loaded
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn-remove-file"
-                    onClick={() => onLogoFileSelect(null)}
-                    title="Remove file"
-                  >
-                    <X size={16} />
-                  </button>
                 </div>
               )}
             </div>
 
-            {/* Payload Mode Switcher: Website URL vs vCard */}
-            <div className="form-group mb-3">
-              <div className="label-row mb-1.5">
-                <label>Content Type</label>
-                <span className="tip-badge">{isVCardMode ? 'vCard Contact Card' : 'Web URL'}</span>
-              </div>
-              <div className="color-mode-tabs">
-                <button
-                  type="button"
-                  className={`btn-mode-tab ${!isVCardMode ? 'active' : ''}`}
-                  onClick={() => handleModeSwitch('url')}
-                  disabled={disabled}
-                >
-                  <Globe size={14} />
-                  <span>Website / URL</span>
-                </button>
-                <button
-                  type="button"
-                  className={`btn-mode-tab ${isVCardMode ? 'active' : ''}`}
-                  onClick={() => handleModeSwitch('vcard')}
-                  disabled={disabled}
-                >
-                  <Contact size={14} />
-                  <span>vCard Contact Card</span>
-                </button>
-              </div>
-            </div>
-
-            {/* URL Payload Input or vCard Contact Form */}
-            {!isVCardMode ? (
-              <div className="form-group">
-                <div className="label-row">
-                  <label htmlFor="dest-payload-input">Destination URL or Text</label>
-                  <span className="tip-badge">Payload</span>
+            {/* QR Size & Tiling */}
+            <div className="settings-card">
+              <button
+                type="button"
+                id="accordion-header-size"
+                aria-expanded={openSections.size}
+                aria-controls="accordion-panel-size"
+                className="settings-card-header"
+                onClick={() => toggleSection('size')}
+              >
+                <div className="card-header-left">
+                  <Grid size={16} aria-hidden="true" className="text-slate-700" />
+                  <span className="font-bold text-xs sm:text-sm text-slate-900">QR Size & Tiling</span>
                 </div>
-                <div className="input-with-icon">
-                  <Link size={16} className="input-icon" />
-                  <input
-                    id="dest-payload-input"
-                    type="text"
-                    value={config.payload}
-                    placeholder="https://example.com/dest"
-                    onChange={(e) => onChange({ payload: e.target.value })}
+                <div className="flex items-center gap-2">
+                  <span className="badge-pill-subtle">{config.tileSize}px</span>
+                  {openSections.size ? <ChevronUp size={16} aria-hidden="true" className="text-slate-500" /> : <ChevronDown size={16} aria-hidden="true" className="text-slate-500" />}
+                </div>
+              </button>
+
+              {openSections.size && (
+                <div
+                  id="accordion-panel-size"
+                  role="region"
+                  aria-labelledby="accordion-header-size"
+                  className="settings-card-body"
+                >
+                  <QRCodeTileSizeControl
+                    tileSize={config.tileSize}
+                    limits={limits}
+                    onChange={(size) => onChange({ tileSize: size })}
                     disabled={disabled}
-                    className="text-input-styled"
                   />
-                </div>
-              </div>
-            ) : (
-              <div className="form-group">
-                <VCardForm
-                  vcardData={currentVCard}
-                  cardFormat={cardFormat}
-                  onChange={handleVCardUpdate}
-                  disabled={disabled}
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
 
-      {/* SECTION 2: Generation Mode & Scan Safety */}
-      <div className="settings-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('genMode')}
-        >
-          <div className="card-header-left">
-            <div className="step-badge">2</div>
-            <span className="font-semibold text-slate-800">Generation Mode</span>
-            <span className={`badge-pill ml-2 ${
-              config.generationMode === 'scan_priority' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' :
-              config.generationMode === 'balanced' ? 'bg-indigo-100 text-indigo-800 border-indigo-300' :
-              'bg-purple-100 text-purple-800 border-purple-300'
-            }`}>
-              {config.generationMode === 'scan_priority' ? 'Scan Priority' :
-               config.generationMode === 'balanced' ? 'Balanced' : 'Pure Artistic'}
-            </span>
-          </div>
-          {openSections.genMode ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-
-        {openSections.genMode && (
-          <div className="settings-card-body space-y-3">
-            <div className="grid grid-cols-1 gap-2.5">
-              {/* Balanced Mode */}
-              <button
-                type="button"
-                onClick={() => onChange({ generationMode: 'balanced' })}
-                disabled={disabled}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  config.generationMode === 'balanced'
-                    ? 'border-indigo-600 bg-indigo-50/70 ring-2 ring-indigo-500/20'
-                    : 'border-slate-200 hover:border-slate-300 bg-white'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                    Balanced Mode
-                    <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-sm bg-indigo-600 text-white">Recommended</span>
-                  </span>
-                  <span className="text-xs text-indigo-700 font-semibold">Adaptive Scan</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Preserves the repeated decorative mosaic while embedding an isolated scannable functional QR in the largest interior chamber.
-                </p>
-              </button>
-
-              {/* Scan Priority Mode */}
-              <button
-                type="button"
-                onClick={() => onChange({ generationMode: 'scan_priority' })}
-                disabled={disabled}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  config.generationMode === 'scan_priority'
-                    ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/20'
-                    : 'border-slate-200 hover:border-slate-300 bg-white'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                    Scan Priority Mode
-                    <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-sm bg-emerald-600 text-white">Fastest Decode</span>
-                  </span>
-                  <span className="text-xs text-emerald-700 font-semibold">100% Camera Safe</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Guaranteed quiet-zone clearance, high optical contrast, and clean binarizer separation for instant smartphone camera scanning.
-                </p>
-              </button>
-
-              {/* Pure Artistic Mode */}
-              <button
-                type="button"
-                onClick={() => onChange({ generationMode: 'artistic' })}
-                disabled={disabled}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  config.generationMode === 'artistic'
-                    ? 'border-purple-600 bg-purple-50/70 ring-2 ring-purple-500/20'
-                    : 'border-slate-200 hover:border-slate-300 bg-white'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                    Artistic Mode
-                    <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-sm bg-purple-600 text-white">Pure Mosaic</span>
-                  </span>
-                  <span className="text-xs text-purple-700 font-semibold">Visual First</span>
-                </div>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Pure seamless repeating mosaic across the entire logo silhouette without quiet-zone cutouts. Maximum decorative freedom.
-                </p>
-                {isVCardMode && (
-                  <div className="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-snug">
-                    ⚠️ <strong>Notice:</strong> High-density contact data without quiet zones can cause mobile cameras to hunt for focus. <strong>Balanced Mode</strong> is strongly recommended for vCards.
+                  {/* Pattern Layout */}
+                  <div className="form-group mt-3">
+                    <label htmlFor="tiling-layout-select" className="text-xs font-bold text-slate-900">
+                      Pattern Tiling Layout
+                    </label>
+                    <select
+                      id="tiling-layout-select"
+                      value={config.mode}
+                      onChange={(e) => onChange({ mode: e.target.value as FillMode })}
+                      disabled={disabled}
+                      className="select-input mt-1.5"
+                    >
+                      <option value="seamless_tiled_fill">Seamless Tiled Fill (Edge-to-edge grid)</option>
+                      <option value="seamless_staggered_fill">Seamless Staggered Fill (Brick offset)</option>
+                      <option value="scaled_density_variants">Scaled Density Fill</option>
+                    </select>
                   </div>
-                )}
-              </button>
-            </div>
 
-            {/* Fast Generation Mode Banner */}
-            <div className="p-3 rounded-xl border border-amber-200/80 bg-amber-50/50 flex items-center justify-between gap-3 mt-3">
-              <div className="flex items-start gap-2.5">
-                <Zap size={18} className="text-amber-500 mt-0.5 shrink-0" />
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-xs text-slate-800">Fast Generation Mode</span>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">
-                      ⚡ Instant ~150ms
-                    </span>
+                  <div className="switches-grid mt-2">
+                    <label className="switch-label">
+                      <input
+                        type="checkbox"
+                        checked={config.staggerRows}
+                        onChange={(e) => onChange({ staggerRows: e.target.checked })}
+                        disabled={disabled}
+                      />
+                      <span className="switch-text text-xs font-bold text-slate-800">Stagger Alternating Rows</span>
+                    </label>
                   </div>
-                  <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                    Bypasses multi-condition camera optical simulation (blur & multiscale) for near-instant rendering.
-                  </p>
+
+                  {/* QR Module Spacing */}
+                  <div className="form-group mt-3 pt-3 border-t border-slate-200">
+                    <div className="label-row flex justify-between items-center mb-1">
+                      <label htmlFor="module-spacing-slider" className="font-bold text-xs text-slate-900">
+                        QR Square (Module) Spacing: <span className="font-mono text-[#18181b]">{(config.moduleSpacing ?? 0.0).toFixed(1)}px</span>
+                      </label>
+                    </div>
+                    <input
+                      id="module-spacing-slider"
+                      type="range"
+                      min={0.0}
+                      max={5.0}
+                      step={0.1}
+                      value={config.moduleSpacing ?? 0.0}
+                      onChange={(e) => onChange({ moduleSpacing: parseFloat(e.target.value) || 0.0 })}
+                      disabled={disabled}
+                      className="slider-input w-full"
+                    />
+                  </div>
                 </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  checked={Boolean(config.skipScanValidation)}
-                  onChange={(e) => onChange({ skipScanValidation: e.target.checked })}
-                  disabled={disabled}
-                  className="sr-only peer"
-                />
-                <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
-              </label>
+              )}
             </div>
-          </div>
+          </>
         )}
-      </div>
 
-      {/* SECTION 3: QR Size & Tiling */}
-      <div className="settings-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('size')}
-        >
-          <div className="card-header-left">
-            <div className="step-badge">3</div>
-            <Sliders className="section-icon text-indigo-500" size={16} />
-            <span className="font-semibold text-slate-800">QR Size & Tiling</span>
-            <span className="badge-pill-subtle ml-2">{config.tileSize}px</span>
-          </div>
-          {openSections.size ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-
-        {openSections.size && (
-          <div className="settings-card-body">
-            <QRCodeTileSizeControl
-              tileSize={config.tileSize}
-              limits={limits}
-              onChange={(size) => onChange({ tileSize: size })}
-              disabled={disabled}
-            />
-
-            {/* Pattern Layout & Stagger */}
-            <div className="form-group mt-2">
-              <label htmlFor="tiling-layout-select">
-                <Grid size={14} className="inline mr-1 text-slate-600" />
-                Pattern Tiling Layout
-              </label>
-              <select
-                id="tiling-layout-select"
-                value={config.mode}
-                onChange={(e) => onChange({ mode: e.target.value as FillMode })}
-                disabled={disabled}
-                className="select-input"
-              >
-                <option value="seamless_tiled_fill">Seamless Tiled Fill (Edge-to-edge grid)</option>
-                <option value="seamless_staggered_fill">Seamless Staggered Fill (Brick offset)</option>
-                <option value="scaled_density_variants">Scaled Density Fill</option>
-              </select>
+        {/* ACCORDION: More Settings (Advanced Rendering) */}
+        <div className="settings-card">
+          <button
+            type="button"
+            id="accordion-header-advanced"
+            aria-expanded={openSections.advanced}
+            aria-controls="accordion-panel-advanced"
+            className="settings-card-header"
+            onClick={() => toggleSection('advanced')}
+          >
+            <div className="card-header-left">
+              <Sliders size={16} aria-hidden="true" className="text-slate-700" />
+              <span className="font-bold text-xs sm:text-sm text-slate-900">More settings</span>
             </div>
-
-            <div className="switches-grid">
-              <label className="switch-label">
-                <input
-                  type="checkbox"
-                  checked={config.staggerRows}
-                  onChange={(e) => onChange({ staggerRows: e.target.checked })}
-                  disabled={disabled}
-                />
-                <span className="switch-text">Stagger Alternating Rows</span>
-              </label>
+            <div className="flex items-center gap-2">
+              <span className="badge-pill-subtle">{config.outputResolution}px</span>
+              {openSections.advanced ? <ChevronUp size={16} aria-hidden="true" className="text-slate-500" /> : <ChevronDown size={16} aria-hidden="true" className="text-slate-500" />}
             </div>
+          </button>
 
-            {config.staggerRows && (
+          {openSections.advanced && (
+            <div
+              id="accordion-panel-advanced"
+              role="region"
+              aria-labelledby="accordion-header-advanced"
+              className="settings-card-body"
+            >
               <div className="form-group">
-                <div className="label-row">
-                  <label htmlFor="row-offset-slider">
-                    Row Shift Offset: <span className="highlight-val">{config.rowOffset}px</span>
+                <div className="label-row flex justify-between items-center mb-1">
+                  <label htmlFor="adv-res-slider" className="text-xs font-bold text-slate-900">
+                    Output Canvas Width: <span className="font-mono text-[#18181b]">{config.outputResolution}px</span>
                   </label>
                 </div>
                 <input
-                  id="row-offset-slider"
+                  id="adv-res-slider"
                   type="range"
-                  min={0}
-                  max={60}
-                  step={2}
-                  value={config.rowOffset}
-                  onChange={(e) => onChange({ rowOffset: parseInt(e.target.value) || 0 })}
+                  min={600}
+                  max={1600}
+                  step={100}
+                  value={config.outputResolution}
+                  onChange={(e) => onChange({ outputResolution: parseInt(e.target.value) || 1000 })}
+                  disabled={disabled}
                   className="slider-input"
                 />
               </div>
-            )}
 
-            {/* QR Square Spacing (Module Gap: 0.1px to 5.0px) */}
-            <div className="form-group mt-3 pt-3 border-t border-slate-100">
-              <div className="label-row flex justify-between items-center mb-1">
-                <label htmlFor="module-spacing-slider" className="font-semibold text-xs text-slate-800 flex items-center gap-1.5">
-                  <Grid size={13} className="text-indigo-600" />
-                  QR Square (Module) Spacing
-                </label>
-                <div className="flex items-center gap-1">
-                  <input
-                    type="number"
-                    min={0.0}
-                    max={5.0}
-                    step={0.1}
-                    value={config.moduleSpacing ?? 0.0}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      onChange({ moduleSpacing: isNaN(val) ? 0.0 : Math.max(0.0, Math.min(5.0, Math.round(val * 10) / 10)) });
-                    }}
-                    disabled={disabled}
-                    className="w-16 px-1.5 py-0.5 text-xs text-right font-mono font-semibold border rounded border-slate-300 focus:outline-hidden focus:ring-1 focus:ring-indigo-500 bg-white"
-                  />
-                  <span className="text-xs text-slate-500 font-medium">px</span>
+              <div className="form-group mt-3">
+                <div className="label-row flex justify-between items-center mb-1">
+                  <label htmlFor="adv-supersample-slider" className="text-xs font-bold text-slate-900">
+                    Mask Supersampling Factor: <span className="font-mono text-[#18181b]">{config.maskSmoothingStrength}x</span>
+                  </label>
                 </div>
-              </div>
-              <input
-                id="module-spacing-slider"
-                type="range"
-                min={0.0}
-                max={5.0}
-                step={0.1}
-                value={config.moduleSpacing ?? 0.0}
-                onChange={(e) => onChange({ moduleSpacing: parseFloat(e.target.value) || 0.0 })}
-                disabled={disabled}
-                className="slider-input w-full"
-              />
-              <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
-                <span>0.0px (Solid)</span>
-                <span>2.5px</span>
-                <span>5.0px (Spaced)</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                Adjusts the micro-spacing gap between individual QR code module squares (0.1px to 5.0px) for a crisp, airy aesthetic.
-              </p>
-            </div>
-
-            {/* Tile-to-Tile Spacing */}
-            <div className="form-group mt-2">
-              <div className="label-row flex justify-between items-center mb-1">
-                <label htmlFor="tile-spacing-slider" className="font-semibold text-xs text-slate-800">
-                  Tile-to-Tile Spacing
-                </label>
-                <span className="text-xs font-mono font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
-                  {config.tileSpacing ?? 0}px
-                </span>
-              </div>
-              <input
-                id="tile-spacing-slider"
-                type="range"
-                min={0}
-                max={20}
-                step={1}
-                value={config.tileSpacing ?? 0}
-                onChange={(e) => onChange({ tileSpacing: parseInt(e.target.value) || 0 })}
-                disabled={disabled}
-                className="slider-input w-full"
-              />
-              <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
-                <span>0px (Seamless Grid)</span>
-                <span>10px</span>
-                <span>20px (Spaced Tiles)</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-        </>
-      )}
-
-      {/* SECTION 4: Body Shape */}
-      <div className="settings-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('body')}
-        >
-          <div className="card-header-left">
-            <div className="step-badge">4</div>
-            <Shapes className="section-icon text-purple-500" size={16} />
-            <span className="font-semibold text-slate-800">Body Shape</span>
-            <span className="badge-pill-subtle ml-2 capitalize">{config.bodyStyle.replace('_', ' ')}</span>
-          </div>
-          {openSections.body ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-
-        {openSections.body && (
-          <div className="settings-card-body">
-            <BodyShapeGallery
-              selectedStyle={config.bodyStyle}
-              rounding={config.bodyRounding}
-              smoothing={config.smoothing}
-              onStyleSelect={(bodyStyle: BodyShapeStyle) => onChange({ bodyStyle })}
-              onRoundingChange={(bodyRounding) => onChange({ bodyRounding, qrRounding: bodyRounding })}
-              onSmoothingChange={(smoothing) => onChange({ smoothing })}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* SECTION 5: Eye Frame Shape */}
-      <div className="settings-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('eyeFrame')}
-        >
-          <div className="card-header-left">
-            <div className="step-badge">5</div>
-            <Maximize2 className="section-icon text-emerald-500" size={16} />
-            <span className="font-semibold text-slate-800">Eye Frame Shape</span>
-            <span className="badge-pill-subtle ml-2 capitalize">{config.eyeFrameStyle.replace('_', ' ')}</span>
-          </div>
-          {openSections.eyeFrame ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-
-        {openSections.eyeFrame && (
-          <div className="settings-card-body">
-            <EyeFrameGallery
-              selectedStyle={config.eyeFrameStyle}
-              onSelect={(eyeFrameStyle: EyeFrameStyle) => onChange({ eyeFrameStyle })}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* SECTION 6: Eye Ball Shape */}
-      <div className="settings-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('eyeBall')}
-        >
-          <div className="card-header-left">
-            <div className="step-badge">6</div>
-            <CircleDot className="section-icon text-blue-500" size={16} />
-            <span className="font-semibold text-slate-800">Eye Ball Shape</span>
-            <span className="badge-pill-subtle ml-2 capitalize">{config.eyeBallStyle.replace('_', ' ')}</span>
-          </div>
-          {openSections.eyeBall ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-
-        {openSections.eyeBall && (
-          <div className="settings-card-body">
-            <EyeBallGallery
-              selectedStyle={config.eyeBallStyle}
-              onSelect={(eyeBallStyle: EyeBallStyle) => onChange({ eyeBallStyle })}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* SECTION 7: Color Mode */}
-      <div className="settings-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('colorMode')}
-        >
-          <div className="card-header-left">
-            <div className="step-badge">7</div>
-            <Palette className="section-icon text-pink-500" size={16} />
-            <span className="font-semibold text-slate-800">Color Mode</span>
-            <span className="badge-pill-subtle ml-2">
-              {config.colorMode === 'original_image' ? 'Image Colors' : 'Custom'}
-            </span>
-          </div>
-          {openSections.colorMode ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-
-        {openSections.colorMode && (
-          <div className="settings-card-body">
-            <ColorModeSelector
-              colorMode={config.colorMode}
-              customColorType={config.customColorType}
-              solidColor={config.solidColor}
-              gradientType={config.gradientType}
-              gradientAngle={config.gradientAngle}
-              gradientStops={config.gradientStops}
-              originalColorSaturation={config.originalColorSaturation}
-              originalColorBrightness={config.originalColorBrightness}
-              originalColorContrast={config.originalColorContrast}
-              originalColorSmoothing={config.originalColorSmoothing}
-              hasLogo={Boolean(logoFile)}
-              eyeFrameColor={config.eyeFrameColor}
-              eyeBallColor={config.eyeBallColor}
-              onEyeFrameColorChange={(c) => onChange({ eyeFrameColor: c })}
-              onEyeBallColorChange={(c) => onChange({ eyeBallColor: c })}
-              onColorModeChange={(colorMode: ColorMode) => onChange({ colorMode })}
-              onCustomColorTypeChange={(customColorType: CustomColorType) => onChange({ customColorType })}
-              onSolidColorChange={(solidColor) => onChange({ solidColor })}
-              onGradientTypeChange={(gradientType: GradientType) => onChange({ gradientType })}
-              onGradientAngleChange={(gradientAngle) => onChange({ gradientAngle })}
-              onGradientStopsChange={(gradientStops: GradientStop[]) => onChange({ gradientStops })}
-              onOriginalColorParamsChange={(params) => {
-                const patch: Partial<QRLogoConfig> = {};
-                if (params.saturation !== undefined) patch.originalColorSaturation = params.saturation;
-                if (params.brightness !== undefined) patch.originalColorBrightness = params.brightness;
-                if (params.contrast !== undefined) patch.originalColorContrast = params.contrast;
-                if (params.smoothing !== undefined) patch.originalColorSmoothing = params.smoothing;
-                onChange(patch);
-              }}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* SECTION 8: Advanced Rendering */}
-      <div className="settings-card">
-        <button
-          type="button"
-          className="settings-card-header"
-          onClick={() => toggleSection('advanced')}
-        >
-          <div className="card-header-left">
-            <div className="step-badge">8</div>
-            <Sliders className="section-icon text-cyan-600" size={16} />
-            <span className="font-semibold text-slate-800">Advanced Rendering</span>
-            <span className="badge-pill-subtle ml-2">{config.outputResolution}px</span>
-          </div>
-          {openSections.advanced ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-
-        {openSections.advanced && (
-          <div className="settings-card-body">
-            <div className="form-group">
-              <div className="label-row">
-                <label htmlFor="adv-res-slider">
-                  Output Canvas Width: <span className="highlight-val">{config.outputResolution}px</span>
-                </label>
-                <span className="tip-badge">Scale</span>
-              </div>
-              <input
-                id="adv-res-slider"
-                type="range"
-                min={600}
-                max={1600}
-                step={100}
-                value={config.outputResolution}
-                onChange={(e) => onChange({ outputResolution: parseInt(e.target.value) || 1000 })}
-                disabled={disabled}
-                className="slider-input"
-              />
-              <div className="slider-hints">
-                <span>600px (Fast)</span>
-                <span>1000px (Balanced)</span>
-                <span>1600px (Ultra-HD)</span>
-              </div>
-            </div>
-
-            <div className="form-group mt-2">
-              <div className="label-row">
-                <label htmlFor="adv-supersample-slider">
-                  Mask Supersampling Factor: <span className="highlight-val">{config.maskSmoothingStrength}x</span>
-                </label>
-                <span className="tip-badge">Quality</span>
-              </div>
-              <input
-                id="adv-supersample-slider"
-                type="range"
-                min={1}
-                max={8}
-                step={1}
-                value={config.maskSmoothingStrength}
-                onChange={(e) => onChange({ maskSmoothingStrength: parseInt(e.target.value) || 4 })}
-                disabled={disabled}
-                className="slider-input"
-              />
-            </div>
-
-            <div className="form-group mt-2">
-              <div className="label-row">
-                <label htmlFor="adv-alpha-thresh">
-                  Alpha Threshold Cutoff: <span className="highlight-val">{config.alphaThreshold}</span>
-                </label>
-                <span className="tip-badge">Cutoff 0-254</span>
-              </div>
-              <input
-                id="adv-alpha-thresh"
-                type="range"
-                min={1}
-                max={128}
-                step={1}
-                value={config.alphaThreshold}
-                onChange={(e) => onChange({ alphaThreshold: parseInt(e.target.value) || 8 })}
-                disabled={disabled}
-                className="slider-input"
-              />
-            </div>
-
-            <div className="switches-grid mt-2">
-              <label className="switch-label">
                 <input
-                  type="checkbox"
-                  checked={Boolean(config.skipScanValidation)}
-                  onChange={(e) => onChange({ skipScanValidation: e.target.checked })}
+                  id="adv-supersample-slider"
+                  type="range"
+                  min={1}
+                  max={8}
+                  step={1}
+                  value={config.maskSmoothingStrength}
+                  onChange={(e) => onChange({ maskSmoothingStrength: parseInt(e.target.value) || 4 })}
                   disabled={disabled}
+                  className="slider-input"
                 />
-                <span className="switch-text">Fast Generation (Bypass In-Depth Optical Camera Simulation)</span>
-              </label>
+              </div>
 
-              <label className="switch-label">
-                <input
-                  type="checkbox"
-                  checked={config.transparentBackground}
-                  onChange={(e) => onChange({ transparentBackground: e.target.checked })}
-                  disabled={disabled}
-                />
-                <span className="switch-text">Transparent Background Canvas</span>
-              </label>
+              <div className="switches-grid mt-3 pt-3 border-t border-slate-200">
+                <label className="switch-label">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(config.skipScanValidation)}
+                    onChange={(e) => onChange({ skipScanValidation: e.target.checked })}
+                    disabled={disabled}
+                  />
+                  <span className="switch-text text-xs font-bold text-slate-800">Fast Generation Mode (Bypass In-Depth Optical Simulation)</span>
+                </label>
 
-              <label className="switch-label">
-                <input
-                  type="checkbox"
-                  checked={config.edgeSmoothing}
-                  onChange={(e) => onChange({ edgeSmoothing: e.target.checked })}
-                  disabled={disabled}
-                />
-                <span className="switch-text">Logo Mask Edge Smoothing</span>
-              </label>
+                <label className="switch-label mt-2">
+                  <input
+                    type="checkbox"
+                    checked={config.transparentBackground}
+                    onChange={(e) => onChange({ transparentBackground: e.target.checked })}
+                    disabled={disabled}
+                  />
+                  <span className="switch-text text-xs font-bold text-slate-800">Transparent Background Canvas</span>
+                </label>
+
+                <label className="switch-label mt-2">
+                  <input
+                    type="checkbox"
+                    checked={config.edgeSmoothing}
+                    onChange={(e) => onChange({ edgeSmoothing: e.target.checked })}
+                    disabled={disabled}
+                  />
+                  <span className="switch-text text-xs font-bold text-slate-800">Logo Mask Edge Smoothing</span>
+                </label>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

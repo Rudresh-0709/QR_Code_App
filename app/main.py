@@ -1,14 +1,30 @@
 """Main FastAPI application entrypoint."""
 
+from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.staticfiles import StaticFiles
+
 from app.api.routes import router
 from app.api.center_logo_routes import router as center_logo_router
+from app.api.redirect_routes import router as redirect_router
+from app.api.dynamic_routes import router as dynamic_router
+from app.db.database import init_db
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Initialize SQLite database tables on startup
+    init_db()
+    yield
+
 
 app = FastAPI(
-    title="Logo QR Card API",
-    description="Converts user logos into scannable logo-shaped QR codes linked to vCard contact cards.",
-    version="1.0.0",
+    title="QRStudio API",
+    description="Scalable SaaS QR generator with dynamic tracking, center-logo badges, and custom styles.",
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
 # Enable CORS for frontend integration
@@ -20,8 +36,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Register Core API Routers
 app.include_router(router)
 app.include_router(center_logo_router)
+app.include_router(dynamic_router)
+app.include_router(redirect_router)
 
 try:
     from app.multi_qr_shape.api import router as shape_router, multi_router
@@ -29,9 +48,6 @@ try:
     app.include_router(multi_router)
 except ImportError:
     pass
-
-from pathlib import Path
-from starlette.staticfiles import StaticFiles
 
 _frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 if _frontend_dist.is_dir():

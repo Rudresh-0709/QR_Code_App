@@ -14,6 +14,7 @@ interface CenterLogoSettingsProps {
   logoFile: File | null;
   logoPreviewUrl: string | null;
   onLogoFileSelect: (file: File | null) => void;
+  onLoadSampleLogo?: () => void;
   disabled?: boolean;
 }
 
@@ -24,6 +25,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
   logoFile,
   logoPreviewUrl,
   onLogoFileSelect,
+  onLoadSampleLogo,
   disabled,
 }) => {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -40,14 +42,14 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
       title: 'Brand Center Badge',
       subtitle: 'Centered Badge',
       description: 'Centered brand badge with clean circular halo, aspect-preserved logo, and coordinated finder eyes',
-      icon: <Target size={18} className="text-emerald-600" />,
+      icon: <Target size={18} aria-hidden="true" className="text-[#18181b]" />,
     },
     {
       id: 'watermark_dots',
       title: 'Artistic Micro-Dots',
       subtitle: 'Integrated Dot Matrix',
       description: 'High-density dot matrix grid with integrated logo colors and dot-matrix finder eyes',
-      icon: <Sparkles size={18} className="text-indigo-600" />,
+      icon: <Sparkles size={18} aria-hidden="true" className="text-[#18181b]" />,
     },
   ];
 
@@ -111,7 +113,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
     <div className="space-y-4">
       {/* 1. Style Preset Choice (Starbucks vs Google) */}
       <div>
-        <label className="block text-xs font-bold text-slate-800 mb-2 uppercase tracking-wider">
+        <label className="block text-xs font-black text-[#18181b] mb-2 uppercase tracking-wider">
           Visual Treatment Style
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -123,22 +125,22 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                 type="button"
                 disabled={disabled}
                 onClick={() => handleSelectPreset(p.id)}
-                className={`p-3.5 rounded-xl border text-left transition-all ${
+                className={`p-3.5 rounded-2xl border-2 text-left transition-all ${
                   isSelected
-                    ? 'bg-emerald-50/80 border-emerald-500 shadow-sm ring-2 ring-emerald-500/20'
-                    : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70'
+                    ? 'bg-[#fed766] border-[#18181b] shadow-[2px_2px_0px_#18181b] text-[#18181b]'
+                    : 'bg-white border-slate-200 hover:border-[#18181b] hover:bg-[#faf8f2] text-slate-800'
                 } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
               >
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2">
                     {p.icon}
-                    <span className="text-xs font-bold text-slate-900">{p.title}</span>
+                    <span className="text-xs sm:text-sm font-extrabold text-[#18181b]">{p.title}</span>
                   </div>
-                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full border border-[#18181b] bg-white text-[#18181b]">
                     {p.subtitle}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-snug">{p.description}</p>
+                <p className="text-[11px] text-slate-700 leading-snug font-medium">{p.description}</p>
               </button>
             );
           })}
@@ -147,9 +149,14 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
 
       {/* 2. Logo Upload Section */}
       <div>
-        <label className="block text-xs font-bold text-slate-800 mb-2 uppercase tracking-wider">
-          Uploaded Brand Logo Artwork
-        </label>
+        <div className="flex items-center justify-between mb-2">
+          <label className="text-xs font-bold text-slate-900">
+            Your logo
+          </label>
+          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full border border-slate-300 text-slate-500 bg-slate-50">
+            Optional
+          </span>
+        </div>
         <input
           ref={fileInputRef}
           type="file"
@@ -162,9 +169,9 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
         />
 
         {logoPreviewUrl ? (
-          <div className="flex items-center justify-between p-3 bg-white rounded-xl border border-slate-200 shadow-xs">
+          <div className="flex items-center justify-between p-3.5 bg-white rounded-2xl border-2 border-slate-200 shadow-xs">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-lg bg-slate-100 border border-slate-200 p-1 flex items-center justify-center overflow-hidden">
+              <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 p-1 flex items-center justify-center overflow-hidden">
                 <img
                   src={logoPreviewUrl}
                   alt="Logo preview"
@@ -172,7 +179,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                 />
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-900 truncate max-w-[200px]">
+                <p className="text-xs font-bold text-slate-900 truncate max-w-[200px]">
                   {logoFile?.name || 'Selected Logo'}
                 </p>
                 <p className="text-[11px] text-emerald-700 font-medium">Ready for centered composition</p>
@@ -182,7 +189,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="text-xs px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition-colors"
+                className="text-xs px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-lg transition-colors border border-slate-200"
               >
                 Change
               </button>
@@ -197,34 +204,54 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
             </div>
           </div>
         ) : (
-          <div
-            onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-xl p-4 text-center cursor-pointer bg-white hover:bg-slate-50 transition-all"
-          >
-            <Upload size={22} className="mx-auto text-slate-400 mb-1.5" />
-            <p className="text-xs font-semibold text-slate-800">
-              Click to upload your logo
-            </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              PNG, JPG, SVG, or WEBP (transparent padding will be trimmed automatically)
-            </p>
+          <div>
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              className="border-2 border-dashed border-slate-300 hover:border-[#18181b] rounded-2xl p-6 text-center cursor-pointer bg-white hover:bg-slate-50/50 transition-all flex flex-col items-center justify-center gap-1.5"
+            >
+              <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 mb-1">
+                <Upload size={20} />
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                Drop your logo here, or <span className="underline font-bold text-slate-900">browse files</span>.
+              </p>
+              <p className="text-[11px] text-slate-500">
+                Use a clear image for the best result.
+              </p>
+            </div>
+
+            {onLoadSampleLogo && (
+              <div className="mt-2.5">
+                <button
+                  type="button"
+                  onClick={onLoadSampleLogo}
+                  disabled={disabled}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-300 hover:border-[#18181b] bg-white text-xs font-semibold text-slate-800 transition-colors shadow-2xs"
+                >
+                  <span className="w-5 h-5 rounded-md bg-emerald-50 border border-emerald-200 flex items-center justify-center text-xs">
+                    🍃
+                  </span>
+                  <span>Try a sample</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
 
       {/* Logo Positioning & Framing Options */}
-      <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+      <div className="p-4 bg-white rounded-2xl border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-            <Scissors size={14} className="text-slate-600" />
+          <span className="text-xs font-black text-[#18181b] flex items-center gap-1.5">
+            <Scissors size={14} aria-hidden="true" className="text-slate-700" />
             Logo Preparation & Fit
           </span>
-          <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+          <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 cursor-pointer">
             <input
               type="checkbox"
               checked={config.trimPadding ?? true}
               onChange={(e) => onChange({ trimPadding: e.target.checked })}
-              className="rounded text-emerald-600 focus:ring-emerald-500"
+              className="rounded accent-[#18181b] text-[#18181b] focus:ring-[#fed766]"
             />
             <span>Trim Transparent Padding</span>
           </label>
@@ -232,13 +259,13 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-800 mb-1">
               Aspect Fit Mode
             </label>
             <select
               value={config.fitMode || 'contain'}
               onChange={(e) => onChange({ fitMode: e.target.value as 'contain' | 'crop' })}
-              className="w-full text-xs py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:ring-1 focus:ring-emerald-500"
+              className="select-input py-1.5 px-2 text-xs"
             >
               <option value="contain">Contain (Preserve Entire Logo)</option>
               <option value="crop">Crop (Fill Shape)</option>
@@ -246,15 +273,15 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
+            <label className="block text-xs font-bold text-slate-800 mb-1">
               Artwork Clipping
             </label>
-            <label className="flex items-center gap-1.5 text-xs text-slate-700 mt-1.5 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 mt-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={config.clipArtwork ?? (config.logoShape !== 'raw')}
                 onChange={(e) => onChange({ clipArtwork: e.target.checked })}
-                className="rounded text-emerald-600 focus:ring-emerald-500"
+                className="rounded accent-[#18181b] text-[#18181b] focus:ring-[#fed766]"
               />
               <span>Clip Artwork to Shape</span>
             </label>
@@ -268,10 +295,10 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-800 mb-1.5">
+              <label className="block text-xs font-bold text-slate-900 mb-1.5">
                 Badge Shape
               </label>
-              <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-lg border border-slate-200">
+              <div className="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border-2 border-[#18181b] shadow-2xs">
                 {shapes.map((s) => {
                   const active = (config.logoShape || 'circle') === s.id;
                   return (
@@ -279,10 +306,10 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                       key={s.id}
                       type="button"
                       onClick={() => onChange({ logoShape: s.id, clipArtwork: s.id !== 'raw' })}
-                      className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded text-xs font-semibold transition-all ${
+                      className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-xs font-bold transition-all ${
                         active
-                          ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                          ? 'bg-[#deb026] text-[#18181b] border border-[#18181b] shadow-xs'
+                          : 'text-slate-700 hover:text-[#18181b] hover:bg-[#faf8f2]'
                       }`}
                     >
                       {s.icon}
@@ -295,10 +322,10 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
 
             <div>
               <div className="flex justify-between items-center mb-1.5">
-                <label className="text-xs font-semibold text-slate-800">
+                <label className="text-xs font-bold text-slate-800">
                   Logo Size Ratio
                 </label>
-                <span className="text-xs font-mono font-bold text-emerald-700">
+                <span className="text-xs font-mono font-bold text-[#18181b]">
                   {Math.round((config.logoSizeRatio || 0.22) * 100)}%
                 </span>
               </div>
@@ -309,7 +336,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                 step="0.01"
                 value={config.logoSizeRatio || 0.22}
                 onChange={(e) => onChange({ logoSizeRatio: parseFloat(e.target.value) })}
-                className="w-full accent-emerald-600"
+                className="slider-input w-full"
               />
               <div className="flex justify-between text-[10px] text-slate-500 mt-0.5">
                 <span>15% (Small)</span>
@@ -323,10 +350,10 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
           <div className="grid grid-cols-2 gap-3 pt-1">
             <div>
               <div className="flex justify-between items-center mb-1">
-                <label className="text-xs font-semibold text-slate-800">
+                <label className="text-xs font-bold text-slate-800">
                   White Halo Ring
                 </label>
-                <span className="text-xs font-mono font-bold text-emerald-700">
+                <span className="text-xs font-mono font-bold text-[#18181b]">
                   {config.logoPaddingModules ?? 1.2} mod
                 </span>
               </div>
@@ -337,15 +364,15 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                 step="0.5"
                 value={config.logoPaddingModules ?? 1.2}
                 onChange={(e) => onChange({ logoPaddingModules: parseFloat(e.target.value) })}
-                className="w-full accent-emerald-600"
+                className="slider-input w-full"
               />
-              <p className="text-[10px] text-slate-500 mt-0.5">
+              <p className="text-[10px] text-slate-600 mt-0.5">
                 Snug clearance ring around badge geometry (no square void)
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-800 mb-1">
+              <label className="block text-xs font-bold text-slate-800 mb-1">
                 Badge Border Outline
               </label>
               <div className="flex items-center gap-2">
@@ -353,7 +380,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                   type="color"
                   value={config.logoBorderColor || '#FFFFFF'}
                   onChange={(e) => onChange({ logoBorderColor: e.target.value, logoBorderWidthPx: config.logoBorderWidthPx || 2 })}
-                  className="w-8 h-8 rounded border border-slate-300 cursor-pointer bg-transparent"
+                  className="w-8 h-8 rounded-lg border-2 border-[#18181b] cursor-pointer bg-white p-0.5 shadow-2xs"
                 />
                 <input
                   type="number"
@@ -363,9 +390,9 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                   placeholder="Width px"
                   value={config.logoBorderWidthPx ?? 0}
                   onChange={(e) => onChange({ logoBorderWidthPx: parseInt(e.target.value) || 0 })}
-                  className="w-16 px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-800 text-center"
+                  className="w-16 px-2 py-1.5 bg-white border-2 border-[#18181b] rounded-lg text-xs font-mono font-bold text-[#18181b] text-center"
                 />
-                <span className="text-xs text-slate-500">px width</span>
+                <span className="text-xs font-bold text-slate-700">px width</span>
               </div>
             </div>
           </div>
@@ -376,10 +403,10 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <div className="flex justify-between items-center mb-1.5">
-                <label className="text-xs font-semibold text-slate-800">
+                <label className="text-xs font-bold text-slate-800">
                   Dot Diameter
                 </label>
-                <span className="text-xs font-mono font-bold text-indigo-700">
+                <span className="text-xs font-mono font-bold text-[#18181b]">
                   {Math.round((config.moduleScale || 0.88) * 100)}%
                 </span>
               </div>
@@ -390,7 +417,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                 step="0.02"
                 value={config.moduleScale || 0.88}
                 onChange={(e) => onChange({ moduleScale: parseFloat(e.target.value) })}
-                className="w-full accent-indigo-600"
+                className="slider-input w-full"
               />
               <div className="flex justify-between text-[10px] text-slate-500 mt-0.5">
                 <span>0.40 (Fine)</span>
@@ -401,10 +428,10 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
 
             <div>
               <div className="flex justify-between items-center mb-1.5">
-                <label className="text-xs font-semibold text-slate-800">
+                <label className="text-xs font-bold text-slate-800">
                   Artwork Scale
                 </label>
-                <span className="text-xs font-mono font-bold text-indigo-700">
+                <span className="text-xs font-mono font-bold text-[#18181b]">
                   {Math.round((config.logoSizeRatio || 0.50) * 100)}%
                 </span>
               </div>
@@ -415,7 +442,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
                 step="0.01"
                 value={config.logoSizeRatio || 0.50}
                 onChange={(e) => onChange({ logoSizeRatio: parseFloat(e.target.value) })}
-                className="w-full accent-indigo-600"
+                className="slider-input w-full"
               />
               <div className="flex justify-between text-[10px] text-slate-500 mt-0.5">
                 <span>15%</span>
@@ -427,17 +454,17 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
 
           <div>
             <div className="flex justify-between items-center mb-1">
-              <label className="text-xs font-semibold text-slate-800">
+              <label className="text-xs font-bold text-slate-800">
                 Module Density / QR Version
               </label>
-              <span className="text-xs font-mono text-slate-600">
+              <span className="text-xs font-mono font-bold text-slate-700">
                 {config.qrVersion ? `Version ${config.qrVersion} (${21 + 4 * (config.qrVersion - 1)}×${21 + 4 * (config.qrVersion - 1)})` : 'Auto (Smallest)'}
               </span>
             </div>
             <select
               value={config.qrVersion || ''}
               onChange={(e) => onChange({ qrVersion: e.target.value ? parseInt(e.target.value) : undefined })}
-              className="w-full text-xs py-1.5 px-2 bg-white border border-slate-300 rounded-lg text-slate-800 focus:ring-1 focus:ring-indigo-500"
+              className="select-input py-1.5 px-2 text-xs"
             >
               <option value="">Auto (Fit to payload)</option>
               <option value="3">Version 3 (29×29 modules - standard)</option>
@@ -445,7 +472,7 @@ export const CenterLogoSettings: React.FC<CenterLogoSettingsProps> = ({
               <option value="7">Version 7 (45×45 modules - ultra fine micro-dots)</option>
               <option value="10">Version 10 (57×57 modules - dense dot matrix)</option>
             </select>
-            <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+            <p className="text-[11px] text-slate-600 mt-1 leading-snug">
               Higher versions provide denser micro-dots without changing or padding your payload content.
             </p>
           </div>
