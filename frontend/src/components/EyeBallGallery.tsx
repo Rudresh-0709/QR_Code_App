@@ -12,7 +12,7 @@ interface EyeBallOption {
 const EYE_BALL_OPTIONS: EyeBallOption[] = [
   {
     id: 'square',
-    name: 'Square',
+    name: 'Standard Square',
     description: 'Crisp classic 3x3 solid center square',
     renderPreview: () => (
       <svg viewBox="0 0 40 40" className="eyeball-preview-svg">
@@ -110,28 +110,38 @@ export const EyeBallGallery: React.FC<EyeBallGalleryProps> = ({
   onSelect,
 }) => {
   return (
-    <div className="eyeball-gallery">
-      <div className="shape-thumbnail-grid">
+    <div className="eyeball-gallery space-y-2">
+      <div className="flex items-center justify-between">
+        <label className="text-xs font-bold text-[#16211B] uppercase tracking-wider">
+          Eye Ball (Inner Marker)
+        </label>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
         {EYE_BALL_OPTIONS.map((opt) => {
           const isSelected = selectedStyle === opt.id;
           return (
             <button
               key={opt.id}
               type="button"
-              className={`shape-card ${isSelected ? 'active' : ''}`}
+              className={`relative p-3 rounded-xl border flex flex-col items-center justify-center text-center transition-all cursor-pointer select-none ${
+                isSelected
+                  ? 'bg-[#E6EFE8] border-[#1F4D3A] text-[#1F4D3A] ring-1 ring-[#1F4D3A] shadow-2xs font-bold'
+                  : 'bg-white border-[#E4E2D9] hover:border-[#1F4D3A]/40 text-[#16211B] hover:bg-[#FAFAF8]'
+              }`}
               onClick={() => onSelect(opt.id)}
               title={opt.description}
             >
-              <div className="preview-svg-wrapper">
+              <div className="w-8 h-8 flex items-center justify-center mb-1.5 text-current">
                 {opt.renderPreview()}
               </div>
 
-              <span className="shape-card-title">
+              <span className="text-xs font-semibold leading-tight line-clamp-1 w-full">
                 {opt.name}
               </span>
 
               {isSelected && (
-                <div className="shape-card-badge">
+                <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center shadow-2xs">
                   <Check size={10} strokeWidth={3} />
                 </div>
               )}

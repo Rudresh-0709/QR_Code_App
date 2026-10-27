@@ -4,11 +4,11 @@ export type RegionColorMode = 'vertical_gradient' | 'upper_lower';
 export type ModuleStyle = 'rounded' | 'square';
 export type ArtisticModuleStyle = 'square' | 'rounded' | 'soft_rounded' | 'extra_rounded' | 'dots' | 'classy';
 export type FinderPatternStyle = 'square' | 'rounded' | 'circular';
-export type DownloadFormat = 'png' | 'jpeg' | 'webp' | 'svg';
+export type DownloadFormat = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf';
 export type PayloadMode = 'url' | 'vcard';
 
 export type StudioMode = 'center_logo' | 'shape_silhouette' | 'classic_styled';
-export type ContentType = 'url' | 'vcard' | 'wifi' | 'whatsapp' | 'email' | 'phone' | 'sms' | 'text';
+export type ContentType = 'url' | 'vcard' | 'wifi' | 'whatsapp' | 'email' | 'phone' | 'sms' | 'text' | (string & {});
 export type CenterStylePreset = 'badge' | 'watermark_dots';
 export type LogoShape = 'circle' | 'rounded_rect' | 'square' | 'raw';
 export type CTAFrameStyle = 'none' | 'bottom_badge' | 'top_ribbon' | 'minimal_box' | 'phone_frame';
@@ -133,7 +133,9 @@ export type BodyShapeStyle =
   | 'classy'
   | 'classy_rounded'
   | 'organic'
-  | 'mosaic';
+  | 'mosaic'
+  | 'star'
+  | 'fluid_organic';
 
 export type EyeFrameStyle =
   | 'square'
@@ -229,11 +231,14 @@ export interface QRLogoConfig {
   // SaaS Studio & Center Logo Additions
   studioMode?: StudioMode;
   contentType?: ContentType;
+  contentData?: import("./content").ContentData;
+  errorCorrection?: "L" | "M" | "Q" | "H";
   isDynamic?: boolean;
   dynamicSlug?: string;
   dynamicTitle?: string;
   dynamicTier?: 'free' | 'pro';
   dynamicShortUrl?: string;
+  dynamicContentKey?: string;
   dynamicScans?: number;
   wifiData?: WiFiData;
   whatsappData?: WhatsAppData;
@@ -303,8 +308,7 @@ export interface MultiQRReport {
   occluded_data_modules?: number;
   total_data_modules?: number;
   occlusion_percent?: number;
-  max_safe_budget_percent?: number;
-  is_within_budget?: boolean;
+  occlusion_is_recovery_budget?: false;
   decoders_tested?: string[];
   decoders_passed?: string[];
   rotation_resilient?: boolean;
@@ -312,9 +316,14 @@ export interface MultiQRReport {
   requested_settings?: Record<string, any>;
   applied_settings?: Record<string, any>;
   svg_data?: string;
+  validation?: import("./content").ScanValidation;
+  scannable?: boolean;
 }
 
 export interface QRLogoGenerationResult {
+  artifact_id: string;
+  artifact_fingerprint: string;
+  artifact_expires_in: number;
   success: boolean;
   image_base64: string;
   debug_image_base64: string;

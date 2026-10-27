@@ -1,45 +1,18 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import {
-  QRLogoConfig,
-  QRLogoGenerationResult,
-  DownloadFormat,
-  TileSizeLimits,
-  ArtisticPreset,
-  DynamicQRItem,
-} from '../types/qrLogo';
-import { qrLogoApi, QRLogoApiError } from '../services/qrLogoApi';
+import type { QRLogoConfig, QRLogoGenerationResult, DownloadFormat, TileSizeLimits, ArtisticPreset } from '../types/qrLogo';
+import type { ContentDefinition, ContentValidation, ScanValidation, AsyncState, ExportMetadata } from '../types/content';
+import { qrLogoApi } from '../services/qrLogoApi';
 import { calculateSmartTileLimits } from '../utils/qrLimits';
 import { getEffectivePayload, getContentDataForSync } from '../utils/payload';
+import { RequestGate } from '../utils/requestGate';
+import { contentDefaults, searchContentTypes, validateContentFields } from '../utils/contentRegistry';
 
-function computeConfigSnapshot(config: QRLogoConfig, logoFile: File | null): string {
-  return JSON.stringify({
-    studioMode: config.studioMode,
-    contentType: config.contentType,
-    payloadMode: config.payloadMode,
-    payload: getEffectivePayload(config),
-    isDynamic: config.isDynamic,
-    dynamicSlug: config.dynamicSlug,
-    dynamicTier: config.dynamicTier,
-    centerLogoConfig: config.centerLogoConfig,
-    ctaFrameConfig: config.ctaFrameConfig,
-    bodyStyle: config.bodyStyle,
-    bodyRounding: config.bodyRounding,
-    eyeFrameStyle: config.eyeFrameStyle,
-    eyeBallStyle: config.eyeBallStyle,
-    colorMode: config.colorMode,
-    customColorType: config.customColorType,
-    solidColor: config.solidColor,
-    eyeFrameColor: config.eyeFrameColor,
-    eyeBallColor: config.eyeBallColor,
-    gradientType: config.gradientType,
-    gradientAngle: config.gradientAngle,
-    gradientStops: config.gradientStops,
-    outputResolution: config.outputResolution,
-    transparentBackground: config.transparentBackground,
-    logoFileName: logoFile?.name,
-    logoFileSize: logoFile?.size,
-    logoFileModified: logoFile?.lastModified,
-  });
+const fileIds = new WeakMap<File, number>();
+let nextFileId = 0;
+export function computeConfigSnapshot(config: QRLogoConfig, logo: File | null) {
+  if (logo && !fileIds.has(logo)) fileIds.set(logo, ++nextFileId);
+  const { downloadFormat: _format, ...renderSettings } = config;
+  return JSON.stringify([renderSettings, logo ? fileIds.get(logo) : null]);
 }
 
 export const DEFAULT_CONFIG: QRLogoConfig = {
@@ -102,10 +75,10 @@ export const DEFAULT_CONFIG: QRLogoConfig = {
   gradientBgStart: '#FFF0F6',
   gradientBgEnd: '#EDF7EF',
   regionColorMode: 'vertical_gradient',
-  foregroundColor: '#000000',
+  foregroundColor: '#1F3D25',
   backgroundColor: '#FFFFFF',
-  eyeFrameColor: '#007244',
-  eyeBallColor: '#007244',
+  eyeFrameColor: '#2FBF5B',
+  eyeBallColor: '#1F3D25',
   transparentBackground: false,
   edgeSmoothing: true,
   mode: 'seamless_tiled_fill',
@@ -131,7 +104,7 @@ export const DEFAULT_CONFIG: QRLogoConfig = {
   eyeBallStyle: 'rounded',
   colorMode: 'custom',
   customColorType: 'solid',
-  solidColor: '#000000',
+  solidColor: '#1F3D25',
   gradientType: 'linear',
   gradientAngle: 90,
   gradientStops: [
@@ -144,310 +117,223 @@ export const DEFAULT_CONFIG: QRLogoConfig = {
   originalColorSmoothing: 0.0,
 };
 
-export function useGenerateQRCodeLogo() {
+export interface PreviewOptions { livePreview?: boolean; previewDelayMs?: number; validationDelayMs?: number; }
+
+export function useGenerateQRCodeLogo(options: PreviewOptions = {}) {
   const [logoFile, setLogoFileState] = useState<File | null>(null);
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
   const [logoDimensions, setLogoDimensions] = useState<{ width: number; height: number } | null>(null);
   const [config, setConfig] = useState<QRLogoConfig>(DEFAULT_CONFIG);
   const [result, setResult] = useState<QRLogoGenerationResult | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [backendLimits, setBackendLimits] = useState<TileSizeLimits | null>(null);
   const [lastGeneratedKey, setLastGeneratedKey] = useState<string | null>(null);
-  const requestSeqRef = useRef<number>(0);
-
+  const [renderState, setRenderState] = useState<AsyncState>('idle');
+  const [validationState, setValidationState] = useState<AsyncState>('idle');
+  const [exportState, setExportState] = useState<AsyncState>('idle');
+  const [validation, setValidation] = useState<ScanValidation | null>(null);
+  const [contentValidation, setContentValidation] = useState<ContentValidation | null>(null);
+  const [exportMetadata, setExportMetadata] = useState<ExportMetadata | null>(null);
+  const [registry, setRegistry] = useState<ContentDefinition[]>([]);
+  const renderGate = useRef(new RequestGate());
+  const validationGate = useRef(new RequestGate());
+  const exportGate = useRef(new RequestGate());
+  const sampleGate = useRef(new RequestGate());
   const currentSnapshot = useMemo(() => computeConfigSnapshot(config, logoFile), [config, logoFile]);
-  const isStale = Boolean(result && lastGeneratedKey && currentSnapshot !== lastGeneratedKey);
+  const latest = useRef(currentSnapshot);
+  latest.current = currentSnapshot;
+  const isStale = Boolean(result && currentSnapshot !== lastGeneratedKey);
+  const isGenerating = renderState === 'updating';
+  const dynamicContentKey = JSON.stringify([config.contentType || 'url', getContentDataForSync(config)]);
+  const needsDynamicSave = Boolean(config.isDynamic && (!config.dynamicShortUrl || config.dynamicContentKey !== dynamicContentKey));
 
-  // Check backend health on mount
+  const invalidate = useCallback(() => {
+    renderGate.current.invalidate(); validationGate.current.invalidate(); exportGate.current.invalidate();
+    setValidation(null); setContentValidation(null); setExportMetadata(null);
+    setValidationState('stale'); setExportState('idle'); setRenderState('stale'); setError(null);
+  }, []);
+
   useEffect(() => {
-    let mounted = true;
-    qrLogoApi.checkHealth().then((online) => {
-      if (mounted) setBackendOnline(online);
+    const controller = new AbortController();
+    qrLogoApi.checkHealth().then(online => { if (!controller.signal.aborted) setBackendOnline(online); });
+    qrLogoApi.listContentTypes(controller.signal).then(types => {
+      if (!controller.signal.aborted) setRegistry(types);
+    }).catch(err => {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Could not load content registry.');
     });
-    return () => {
-      mounted = false;
-    };
+    return () => { controller.abort(); renderGate.current.invalidate(); validationGate.current.invalidate(); exportGate.current.invalidate(); sampleGate.current.invalidate(); };
   }, []);
 
-  // Inspect image dimensions when a file is set
-  const inspectImageDimensions = useCallback((url: string) => {
-    const img = new Image();
-    img.onload = () => {
-      setLogoDimensions({ width: img.naturalWidth, height: img.naturalHeight });
-    };
-    img.src = url;
-  }, []);
+  useEffect(() => {
+    if (!logoFile) { setLogoPreviewUrl(null); setLogoDimensions(null); return; }
+    const url = URL.createObjectURL(logoFile);
+    setLogoPreviewUrl(url);
+    const image = new Image(); let active = true;
+    image.onload = () => { if (active) setLogoDimensions({ width: image.naturalWidth, height: image.naturalHeight }); };
+    image.src = url;
+    return () => { active = false; URL.revokeObjectURL(url); };
+  }, [logoFile]);
 
-  const setLogoFile = useCallback((file: File | null) => {
-    setLogoFileState(file);
-    setError(null);
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setLogoPreviewUrl(url);
-      inspectImageDimensions(url);
-    } else {
-      setLogoPreviewUrl(null);
-      setLogoDimensions(null);
-    }
-  }, [inspectImageDimensions]);
-
-  // Query backend limits whenever payload or resolution changes
+  // Tile limits use the canonical encoded payload once it is known.
+  const limitsPayload = contentValidation?.payload || getEffectivePayload(config);
   useEffect(() => {
     let active = true;
-    qrLogoApi.fetchTileLimits(config.payload, config.outputResolution).then((lim) => {
-      if (active && lim) {
-        setBackendLimits(lim);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [config.payload, config.outputResolution]);
+    const timer = setTimeout(() => {
+      qrLogoApi.fetchTileLimits(limitsPayload, config.outputResolution).then(limits => { if (active) setBackendLimits(limits); });
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [limitsPayload, config.outputResolution]);
+  const tileLimits = useMemo(() => calculateSmartTileLimits(limitsPayload, config.outputResolution, logoDimensions, backendLimits),
+    [limitsPayload, config.outputResolution, logoDimensions, backendLimits]);
 
-  // Dynamically compute active smart limits
-  const tileLimits: TileSizeLimits = useMemo(() => {
-    return calculateSmartTileLimits(
-      config.payload,
-      config.outputResolution,
-      logoDimensions,
-      backendLimits
-    );
-  }, [config.payload, config.outputResolution, logoDimensions, backendLimits]);
-
-  // Update configuration with partial changes
   const updateConfig = useCallback((partial: Partial<QRLogoConfig>) => {
-    setConfig((prev) => {
-      const next = { ...prev, ...partial };
-      return next;
-    });
-    setError(null);
-  }, []);
-
-  // Apply an entire artistic preset
-  const applyPreset = useCallback((preset: ArtisticPreset) => {
-    setConfig((prev) => ({
-      ...prev,
-      ...preset.settings,
+    if (Object.keys(partial).some(key => key !== 'downloadFormat')) invalidate();
+    setConfig(prev => ({
+      ...prev, ...partial,
+      centerLogoConfig: { ...(partial.centerLogoConfig || prev.centerLogoConfig || DEFAULT_CONFIG.centerLogoConfig!), centerStyle: 'badge' },
     }));
-    setError(null);
-  }, []);
-
+  }, [invalidate]);
+  const setLogoFile = useCallback((file: File | null) => { sampleGate.current.invalidate(); invalidate(); setLogoFileState(file); }, [invalidate]);
+  const applyPreset = useCallback((preset: ArtisticPreset) => updateConfig(preset.settings), [updateConfig]);
+  const selectContentType = useCallback((id: string) => {
+    const type = registry.find(entry => entry.id === id);
+    if (type) updateConfig({ contentType: id, contentData: contentDefaults(type) });
+  }, [registry, updateConfig]);
+  const updateContent = useCallback((fields: import('../types/content').ContentData) => {
+    updateConfig({ contentData: { ...getContentDataForSync(config), ...fields } });
+  }, [config, updateConfig]);
   const loadSampleLogo = useCallback(async () => {
+    const request = sampleGate.current.begin();
     try {
-      setIsGenerating(true);
-      setError(null);
-      const { file, previewUrl } = await qrLogoApi.fetchSampleLogo();
-      setLogoFileState(file);
-      setLogoPreviewUrl(previewUrl);
-      inspectImageDimensions(previewUrl);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Could not fetch sample logo';
-      setError(msg);
-    } finally {
-      setIsGenerating(false);
+      const sample = await qrLogoApi.fetchSampleLogo();
+      URL.revokeObjectURL(sample.previewUrl);
+      if (request.isCurrent()) setLogoFile(sample.file);
+    } catch (err) { if (request.isCurrent()) setError(err instanceof Error ? err.message : 'Could not load sample'); }
+  }, [setLogoFile]);
+
+  const validateStep = useCallback(async (step: 'content' | 'design' | 'export', signal?: AbortSignal) => {
+    if (step === 'content') return qrLogoApi.validateContent(config.contentType || (config.payloadMode === 'vcard' ? 'vcard' : 'url'), getContentDataForSync(config), Boolean(config.isDynamic), signal);
+    const errors: Record<string, string> = {};
+    if (config.studioMode === 'shape_silhouette' && !logoFile) errors.logo = 'A silhouette image is required.';
+    if (!Number.isFinite(config.outputResolution) || config.outputResolution < 300 || config.outputResolution > 3000) errors.outputResolution = 'Resolution must be between 300 and 3000 pixels.';
+    if (step === 'export' && (!result || isStale || isGenerating)) errors.artifact = 'Generate the current configuration before export.';
+    return { valid: !Object.keys(errors).length, field_errors: errors, payload: null } as ContentValidation;
+  }, [config, logoFile, result, isStale, isGenerating]);
+
+  const runPreview = useCallback(async () => {
+    const request = renderGate.current.begin();
+    validationGate.current.invalidate(); exportGate.current.invalidate();
+    const key = currentSnapshot;
+    const accept = () => request.isCurrent() && latest.current === key;
+    setRenderState('updating'); setValidation(null); setValidationState('idle'); setError(null);
+    try {
+      if (config.studioMode === 'shape_silhouette' && !logoFile) throw new Error('Upload a silhouette image first.');
+      const checked = await qrLogoApi.validateContent(config.contentType || (config.payloadMode === 'vcard' ? 'vcard' : 'url'), getContentDataForSync(config), Boolean(config.isDynamic), request.signal);
+      if (!accept()) return;
+      setContentValidation(checked);
+      if (!checked.valid || !checked.payload) throw new Error(Object.entries(checked.field_errors).map(([field, message]) => `${field}: ${message}`).join('; '));
+      if (needsDynamicSave) throw new Error('Save the dynamic destination explicitly before previewing its tracking URL.');
+      const payload = config.isDynamic ? config.dynamicShortUrl! : checked.payload;
+      let data: QRLogoGenerationResult;
+      if (config.studioMode === 'shape_silhouette') {
+        data = await qrLogoApi.generate(logoFile!, { ...config, payload, payloadMode: 'url', skipScanValidation: true }, request.signal);
+      } else {
+        data = await qrLogoApi.generateCenterLogoQR(payload, config.studioMode === 'classic_styled' ? null : logoFile, config, request.signal, 'quick');
+      }
+      if (!accept()) return;
+      setResult(data); setLastGeneratedKey(key); setRenderState('current');
+    } catch (err) {
+      if (!accept()) return;
+      setError(err instanceof Error ? err.message : 'Generation failed'); setRenderState('error');
     }
-  }, [inspectImageDimensions]);
+  }, [config, logoFile, currentSnapshot, needsDynamicSave]);
+  const generate = useCallback(async () => { await runPreview(); }, [runPreview]);
 
-  const generate = useCallback(async () => {
-    const isCenterMode = config.studioMode === 'center_logo';
-    const isClassicMode = config.studioMode === 'classic_styled';
-    const isShapeMode = config.studioMode === 'shape_silhouette';
+  // Callback reads the latest config without making format-only changes schedule a render.
+  const previewCallback = useRef(runPreview);
+  previewCallback.current = runPreview;
+  // Phase 2 opts into live preview; the existing Generate-button UX stays intact.
+  useEffect(() => {
+    if (!options.livePreview) return;
+    const timer = setTimeout(() => void previewCallback.current(), Math.max(150, options.previewDelayMs ?? 350));
+    return () => clearTimeout(timer);
+  }, [currentSnapshot, options.livePreview, options.previewDelayMs]);
 
-    if (isShapeMode && !logoFile) {
-      setError('Please upload a logo image (transparent PNG preferred) for silhouette QR generation.');
-      return;
-    }
-
-    let payloadToEncode = getEffectivePayload(config);
-
-    // If dynamic tracking is enabled, create or update dynamic short URL record first
-    if (config.isDynamic) {
+  useEffect(() => {
+    if (!result || isStale || config.skipScanValidation || renderState !== 'current') return;
+    const request = validationGate.current.begin(); const key = currentSnapshot;
+    const timer = setTimeout(async () => {
+      setValidationState('updating');
       try {
-        const contentData = getContentDataForSync(config);
-        const contentType = config.contentType || 'url';
-        let dynamicItem: DynamicQRItem;
-
-        if (config.dynamicSlug) {
-          dynamicItem = await qrLogoApi.updateDynamicQR(config.dynamicSlug, {
-            content_type: contentType,
-            content_data: contentData,
-            title: config.dynamicTitle || `${contentType.toUpperCase()} Campaign`,
-            tier: config.dynamicTier || 'free',
-          });
-        } else {
-          dynamicItem = await qrLogoApi.createDynamicQR({
-            content_type: contentType,
-            content_data: contentData,
-            title: config.dynamicTitle || `${contentType.toUpperCase()} Campaign`,
-            tier: config.dynamicTier || 'free',
-          });
-        }
-
-        updateConfig({
-          dynamicSlug: dynamicItem.slug,
-          dynamicShortUrl: dynamicItem.short_url,
-          dynamicScans: dynamicItem.total_scans,
-        });
-
-        payloadToEncode = dynamicItem.short_url.startsWith('http')
-          ? dynamicItem.short_url
-          : `${window.location.origin}${dynamicItem.short_url}`;
-      } catch (dynamicErr: any) {
-        setError(`Failed to create dynamic QR tracking link: ${dynamicErr?.message || 'Error'}`);
-        return;
+        const checked = await qrLogoApi.validateArtifact(result, request.signal);
+        if (!request.isCurrent() || latest.current !== key) return;
+        setValidation(checked); setValidationState('current');
+        // Compatibility for existing metrics components; evidence belongs to this artifact.
+        setResult(previous => previous?.artifact_id === result.artifact_id ? { ...previous, report: {
+          ...previous.report, validation: checked, scan_status: checked.status, scannable: checked.scannable,
+          whole_image_scannable: checked.scannable, robustness_score: checked.robustness_score,
+          decoders_tested: checked.decoders_tested, decoders_passed: checked.decoders_passed,
+        } } : previous);
+      } catch (err) {
+        if (request.isCurrent() && latest.current === key) { setValidationState('error'); setError(err instanceof Error ? err.message : 'Validation failed'); }
       }
-    }
+    }, Math.max(500, options.validationDelayMs ?? 1200));
+    return () => { clearTimeout(timer); validationGate.current.invalidate(); };
+  // Deliberately keyed by artifact ID, never by the report update above.
+  }, [result?.artifact_id, isStale, currentSnapshot, config.skipScanValidation, renderState, options.validationDelayMs]);
 
-    if (!payloadToEncode || !payloadToEncode.trim()) {
-      setError('Please enter required content information for your selected QR type.');
-      return;
-    }
-
-    const currentSeq = ++requestSeqRef.current;
-    const snapshotForThisRun = computeConfigSnapshot(config, logoFile);
-
+  const saveDynamic = useCallback(async () => {
+    const request = renderGate.current.begin(); const key = currentSnapshot;
+    setRenderState('updating'); setError(null);
     try {
-      setIsGenerating(true);
-      setError(null);
-
-      if (isCenterMode || isClassicMode) {
-        const data = await qrLogoApi.generateCenterLogoQR(
-          payloadToEncode,
-          isClassicMode ? null : logoFile,
-          config
-        );
-        if (currentSeq !== requestSeqRef.current) return;
-        setResult(data);
-        setLastGeneratedKey(snapshotForThisRun);
-      } else {
-        // Shape Silhouette mode
-        let effectiveTileSize = config.tileSize;
-        if (effectiveTileSize < tileLimits.minTileSize) {
-          effectiveTileSize = tileLimits.minTileSize;
-          updateConfig({ tileSize: effectiveTileSize });
-        } else if (effectiveTileSize > tileLimits.maxTileSize) {
-          effectiveTileSize = tileLimits.maxTileSize;
-          updateConfig({ tileSize: effectiveTileSize });
-        }
-        const data = await qrLogoApi.generate(logoFile!, {
-          ...config,
-          payload: payloadToEncode,
-          tileSize: effectiveTileSize,
-        });
-        if (currentSeq !== requestSeqRef.current) return;
-        setResult(data);
-        setLastGeneratedKey(snapshotForThisRun);
-      }
-    } catch (err: unknown) {
-      if (currentSeq !== requestSeqRef.current) return;
-      if (err instanceof QRLogoApiError) {
-        setError(err.message);
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('An unexpected error occurred during QR generation.');
-      }
-    } finally {
-      if (currentSeq === requestSeqRef.current) {
-        setIsGenerating(false);
-      }
+      const type = config.contentType || 'url'; const data = getContentDataForSync(config);
+      const checked = await qrLogoApi.validateContent(type, data, true, request.signal);
+      if (!request.isCurrent() || latest.current !== key) return;
+      if (!checked.valid) throw new Error(Object.values(checked.field_errors).join('; '));
+      const body = { content_type: type, content_data: data, title: config.dynamicTitle || type, tier: config.dynamicTier || 'free' as const };
+      const item = config.dynamicSlug ? await qrLogoApi.updateDynamicQR(config.dynamicSlug, body) : await qrLogoApi.createDynamicQR(body);
+      if (!request.isCurrent() || latest.current !== key) return;
+      updateConfig({ isDynamic: true, dynamicSlug: item.slug, dynamicShortUrl: item.short_url, dynamicScans: item.total_scans, dynamicContentKey });
+    } catch (err) {
+      if (request.isCurrent() && latest.current === key) { setError(err instanceof Error ? err.message : 'Dynamic save failed'); setRenderState('error'); }
     }
-  }, [logoFile, config, tileLimits, updateConfig]);
+  }, [config, currentSnapshot, updateConfig, dynamicContentKey]);
 
-  const downloadResult = useCallback((format: DownloadFormat = config.downloadFormat, isDebug = false) => {
-    if (!result) return;
-
-    if (format === 'svg' && !isDebug) {
-      if (result.svg_data) {
-        const blob = new Blob([result.svg_data], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'qr-logo-art.svg';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        return;
-      } else {
-        setError('Vector SVG data is not available for this generation. Please export as PNG or JPEG.');
-        return;
+  const downloadResult = useCallback(async (format: DownloadFormat = config.downloadFormat, isDebug = false) => {
+    if (!result || isStale || isGenerating) { setError('Generate the current settings before exporting.'); return; }
+    const request = exportGate.current.begin(); const key = currentSnapshot;
+    setExportState('updating'); setError(null);
+    try {
+      if (isDebug) {
+        const a = document.createElement('a'); a.href = result.debug_image_base64; a.download = 'qr-logo-debug.png'; a.click();
+        setExportState('current'); return;
       }
+      const exported = await qrLogoApi.exportArtifact(result, format, request.signal);
+      if (!request.isCurrent() || latest.current !== key) return;
+      const url = URL.createObjectURL(exported.blob); const a = document.createElement('a');
+      a.href = url; a.download = `qr-logo-art.${format}`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportMetadata(exported.metadata); setExportState('current');
+    } catch (err) {
+      if (request.isCurrent() && latest.current === key) { setError(err instanceof Error ? err.message : 'Export failed'); setExportState('error'); }
     }
+  }, [result, isStale, isGenerating, currentSnapshot, config.downloadFormat]);
 
-    const base64Data = isDebug ? result.debug_image_base64 : result.image_base64;
-    if (!base64Data) return;
-
-    if (format === 'png' || isDebug) {
-      const a = document.createElement('a');
-      a.href = base64Data;
-      a.download = `qr-logo-${isDebug ? 'debug-grid' : 'art'}.${format}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } else {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth;
-        canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        if (format === 'jpeg') {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-        }
-        ctx.drawImage(img, 0, 0);
-
-        const mime = format === 'webp' ? 'image/webp' : 'image/jpeg';
-        canvas.toBlob((blob) => {
-          if (!blob) return;
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `qr-logo-art.${format}`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
-        }, mime, 0.95);
-      };
-      img.src = base64Data;
-    }
-  }, [result, config.downloadFormat]);
-
-  return {
-    logoFile,
-    logoPreviewUrl,
-    logoDimensions,
-    config,
-    tileLimits,
-    result,
-    isGenerating,
-    isStale,
-    error,
-    backendOnline,
-    setLogoFile,
-    updateConfig,
-    applyPreset,
-    loadSampleLogo,
-    generate,
-    downloadResult,
-    resetResult: () => {
-      setResult(null);
-      setLastGeneratedKey(null);
-    },
-    resetAll: () => {
-      setConfig(DEFAULT_CONFIG);
-      setLogoFileState(null);
-      setLogoPreviewUrl(null);
-      setLogoDimensions(null);
-      setResult(null);
-      setLastGeneratedKey(null);
-      setError(null);
-    },
+  const visibleResult = result && (isStale || isGenerating) ? { ...result, report: {
+    ...result.report, scan_status: 'not_checked', scannable: false, whole_image_scannable: false,
+    robustness_score: 0, validation: undefined, decoders_tested: [], decoders_passed: [],
+  } } : result;
+  return { logoFile, logoPreviewUrl, logoDimensions, config, tileLimits, result: visibleResult, isGenerating, isStale, error,
+    backendOnline, setLogoFile, updateConfig, applyPreset, loadSampleLogo, generate, downloadResult,
+    registry, selectContentType, updateContent, searchContentTypes: (query: string, category?: string) => searchContentTypes(registry, query, category),
+    validateContentFields, validateStep, preview: runPreview, saveDynamic, needsDynamicSave,
+    renderState, validationState: isStale ? 'stale' as const : validationState, exportState,
+    previewState: isGenerating ? 'updating' as const : renderState === 'error' ? 'error' as const : isStale ? 'stale' as const : renderState,
+    contentValidation, validation: isStale ? null : validation, exportMetadata,
+    requestedSettings: result?.report.requested_settings, appliedSettings: result?.report.applied_settings,
+    adjustmentMessages: result?.report.reported_adjustments || [],
+    resetResult: () => { invalidate(); setResult(null); setLastGeneratedKey(null); setRenderState('idle'); },
+    resetAll: () => { sampleGate.current.invalidate(); invalidate(); setConfig(DEFAULT_CONFIG); setLogoFileState(null); setResult(null); setLastGeneratedKey(null); setRenderState('idle'); },
   };
 }

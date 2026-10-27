@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 from dataclasses import asdict
 import io
 from pathlib import Path
@@ -15,6 +16,7 @@ from PIL import Image
 
 from .generator import MultiQRShapeGenerator, PayloadTooLargeError
 from .models import ShapeQRConfig
+from app.engine.artifacts import remember_artifact
 
 router = APIRouter(prefix="/api/shape-qr", tags=["Shape QR"])
 # Also export an alias router with /api/multi-qr-shape prefix for maximum compatibility
@@ -53,7 +55,7 @@ def get_shape_qr_limits(
 ):
     """Calculate recommended minimum and maximum tile size constraints for phone scannability and visual fit."""
     from .qr import MiniQRGenerator
-    clean_payload = payload.strip() if payload else "https://lotus.example"
+    clean_payload = payload if payload else "https://lotus.example"
     ecl = error_correction.upper() if error_correction else ("M" if len(clean_payload) > 120 else "H")
     try:
         qr = MiniQRGenerator.generate(clean_payload, ecl)
@@ -116,6 +118,8 @@ def get_sample_vcard():
 async def generate_shape_qr(
     logo: UploadFile = File(..., description="Logo or silhouette image file (transparent PNG preferred)"),
     payload: str = Form("", description="Destination URL or raw payload encoded by the QR pattern"),
+    content_type: str = Form("url"),
+    payload_json: Optional[str] = Form(None),
     payload_mode: str = Form("url", description="'url' (default) or 'vcard'"),
     first_name: Optional[str] = Form(None, description="First name for vCard"),
     last_name: Optional[str] = Form(None, description="Last name for vCard"),
@@ -136,7 +140,7 @@ async def generate_shape_qr(
     region_color_mode: str = Form("vertical_gradient", description="'vertical_gradient' or 'upper_lower'"),
     foreground_color: str = Form("#000000", description="QR module dark color when gradient is disabled"),
     background_color: str = Form("#FFFFFF", description="QR module light color when gradient is disabled"),
-    transparent_background: bool = Form(True, description="Keep exterior background transparent"),
+    transparent_background: bool = Form(True, description="Keep exterior and spaces between QR modules transparent"),
     edge_smoothing: bool = Form(True, description="Smooth mask edges"),
     mode: str = Form("seamless_tiled_fill", description="Fill mode: seamless_tiled_fill, seamless_staggered_fill, scaled_density_variants"),
     stagger_rows: bool = Form(False, description="Offset alternating rows by half a tile pitch"),
@@ -192,21 +196,29 @@ async def generate_shape_qr(
                 clean_payload = build_vcard(contact)
             except ValueError as e:
                 if payload and payload.strip():
-                    clean_payload = payload.strip()
+                    clean_payload = payload
                 else:
                     raise HTTPException(status_code=400, detail=str(e))
         elif payload and payload.strip():
-            clean_payload = payload.strip()
+            clean_payload = payload
         else:
             raise HTTPException(
                 status_code=400,
                 detail="vCard requires a name (first_name or last_name) and at least one contact method (phone or email).",
             )
     else:
-        if not payload or not payload.strip():
+        if not payload_json and (not payload or not payload.strip()):
             raise HTTPException(status_code=400, detail="The QR payload cannot be empty.")
-        clean_payload = payload.strip()
+        clean_payload = payload
 
+    if payload_json:
+        from app.engine.payload_builders import format_payload
+        try:
+            clean_payload = format_payload(content_type, json.loads(payload_json))
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(400, f"Invalid structured payload: {exc}")
+    if format not in ("json", "png", "svg", "jpeg", "webp", "pdf"):
+        raise HTTPException(400, "Unsupported export format.")
     logo_bytes = await logo.read()
     if not logo_bytes:
         raise HTTPException(status_code=400, detail="The uploaded logo file is empty.")
@@ -279,6 +291,19 @@ async def generate_shape_qr(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Generation failed: {str(e)}")
 
+    report_dict = asdict(result.report)
+    report_dict["requested_settings"] = asdict(config)
+    report_dict["applied_settings"] = {**asdict(config), "tile_size_px": result.report.tile_size_px,
+        "module_px": result.report.module_px, "generation_mode": result.report.generation_mode}
+    report_dict["legacy_scan_status"] = report_dict["scan_status"]
+    report_dict["scan_status"] = report_dict["validation"]["status"]
+    report_dict["embedded_raster_artwork"] = True
+    report_dict["vector_qr"] = bool(result.report.functional_regions) and not config.transparent_background
+    artifact_info = remember_artifact(result.image, result.svg_data, clean_payload, report_dict)
+    if format in ("jpeg", "webp", "pdf", "svg"):
+        from app.api.studio_routes import export, ExportRequest
+        return export(ExportRequest(**{k: v for k, v in artifact_info.items() if k != "artifact_expires_in"}, format=format))
+
     # Prepare PNG bytes for primary image
     img_buf = io.BytesIO()
     result.image.save(img_buf, format="PNG")
@@ -293,17 +318,6 @@ async def generate_shape_qr(
         }
         return Response(content=png_bytes, media_type="image/png", headers=headers)
 
-    if format == "svg":
-        headers = {
-            "Content-Disposition": 'attachment; filename="qr-logo-art.svg"',
-            "X-QR-Tile-Size": str(result.report.tile_size_px),
-            "X-QR-Coverage": str(result.report.coverage_percent),
-            "X-QR-Count": str(result.report.qr_count),
-            "X-QR-Scan-Status": str(result.report.scan_status),
-        }
-        svg_content = result.svg_data or ""
-        return Response(content=svg_content, media_type="image/svg+xml", headers=headers)
-
     # For JSON format, also encode debug image to base64
     dbg_buf = io.BytesIO()
     result.debug_image.save(dbg_buf, format="PNG")
@@ -315,10 +329,11 @@ async def generate_shape_qr(
     return JSONResponse(
         content={
             "success": True,
+            **artifact_info,
             "image_base64": f"data:image/png;base64,{b64_image}",
             "debug_image_base64": f"data:image/png;base64,{b64_debug}",
             "svg_data": result.svg_data,
-            "report": asdict(result.report),
+            "report": report_dict,
             "generation_time_ms": generation_time_ms,
         }
     )

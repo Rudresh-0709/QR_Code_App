@@ -1,22 +1,31 @@
 import React, { useState } from 'react';
-import { QRCodeLogoForm } from '../components/QRCodeLogoForm';
-import { QRCodeLogoPreview } from '../components/QRCodeLogoPreview';
-import { DynamicQRManager } from '../components/DynamicQRManager';
-import { DoodleBackground } from '../components/DoodleBackground';
-import { NotchedPanel } from '../components/NotchedPanel';
+import {
+  AlertCircle,
+  X,
+  User,
+  RotateCcw,
+  Sparkles,
+  Download,
+  Loader2,
+} from 'lucide-react';
+import { useGenerateQRCodeLogo, DEFAULT_CONFIG } from '../hooks/useGenerateQRCodeLogo';
 import { ModeSelector } from '../components/ModeSelector';
-import { useGenerateQRCodeLogo } from '../hooks/useGenerateQRCodeLogo';
-import { isConfigContentValid } from '../utils/payload';
-import { ExternalLink, BarChart2, HelpCircle, X } from 'lucide-react';
-import { DynamicQRItem } from '../types/qrLogo';
+import { DynamicQRManager } from '../components/DynamicQRManager';
+import { WizardStepper, WizardStepId } from '../components/wizard/WizardStepper';
+import { StepContent } from '../components/wizard/StepContent';
+import { StepLogo } from '../components/wizard/StepLogo';
+import { StepStyle } from '../components/wizard/StepStyle';
+import { StepExport } from '../components/wizard/StepExport';
+import { PersistentPreview } from '../components/wizard/PersistentPreview';
+import type { DynamicQRItem } from '../types/qrLogo';
+import { InteractiveGridBackground } from '../components/InteractiveGridBackground';
+
 
 export const QRCodeLogoPage: React.FC = () => {
-  const [isDynamicManagerOpen, setIsDynamicManagerOpen] = useState(false);
-  const [isHelpOpen, setIsHelpOpen] = useState(false);
-
   const {
     logoFile,
     logoPreviewUrl,
+    logoDimensions,
     config,
     tileLimits,
     result,
@@ -26,227 +35,433 @@ export const QRCodeLogoPage: React.FC = () => {
     backendOnline,
     setLogoFile,
     updateConfig,
-    applyPreset,
     loadSampleLogo,
     generate,
     downloadResult,
-    resetAll,
-  } = useGenerateQRCodeLogo();
+    registry,
+    selectContentType,
+    updateContent,
+    saveDynamic,
+    needsDynamicSave,
+    exportState,
+    contentValidation,
+    validation,
+  } = useGenerateQRCodeLogo({
+    livePreview: true,
+    previewDelayMs: 350,
+    validationDelayMs: 1200,
+  });
 
-  const hasPayload = isConfigContentValid(config);
-  const isShapeMode = config.studioMode === 'shape_silhouette';
-  const canGenerate = isShapeMode ? Boolean(logoFile && hasPayload) : Boolean(hasPayload);
+  const isExporting = exportState === 'updating';
 
+  // Wizard Navigation State
+  const [currentStep, setCurrentStep] = useState<WizardStepId>(1);
+  const [completedSteps, setCompletedSteps] = useState<Set<WizardStepId>>(new Set());
+  const [stepError, setStepError] = useState<string | null>(null);
+
+  // Modals
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isDynamicManagerOpen, setIsDynamicManagerOpen] = useState(false);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+
+  // Handle Dynamic QR selection
   const handleSelectDynamicQR = (item: DynamicQRItem) => {
     updateConfig({
-      contentType: 'url',
-      payload: item.short_url,
+      payload: item.destination_url,
+      isDynamic: true,
+      dynamicSlug: item.slug,
+    });
+  };
+
+  // Step Validation & Forward Navigation Gating
+  const handleNext = () => {
+    setStepError(null);
+
+    // Validate Step 1 (Content)
+    if (currentStep === 1) {
+      if (contentValidation && !contentValidation.valid) {
+        const firstErr = Object.values(contentValidation.field_errors || {})[0];
+        setStepError(firstErr || 'Please fill in required content fields before proceeding.');
+        return;
+      }
+      if (!config.payload || !config.payload.trim()) {
+        setStepError('Content payload cannot be empty.');
+        return;
+      }
+      setCompletedSteps((prev) => new Set(prev).add(1));
+      setCurrentStep(2);
+      return;
+    }
+
+    // Validate Step 2 (Logo)
+    if (currentStep === 2) {
+      if (config.studioMode === 'shape_silhouette' && !logoFile) {
+        setStepError('Logo Silhouette mode requires a silhouette shape image or mask.');
+        return;
+      }
+      setCompletedSteps((prev) => new Set(prev).add(2));
+      setCurrentStep(3);
+      if (!result || isStale) {
+        generate();
+      }
+      return;
+    }
+
+    // Validate Step 3 (Style)
+    if (currentStep === 3) {
+      setCompletedSteps((prev) => new Set(prev).add(3));
+      setCurrentStep(4);
+      return;
+    }
+
+    // Step 4 (Export Action)
+    if (currentStep === 4) {
+      if (!result || isStale) {
+        generate();
+        return;
+      }
+      downloadResult(config.downloadFormat || 'png');
+    }
+  };
+
+  const handleBack = () => {
+    setStepError(null);
+    setCurrentStep((prev) => (Math.max(1, prev - 1) as WizardStepId));
+  };
+
+  const handleStepClick = (step: WizardStepId) => {
+    setStepError(null);
+    setCurrentStep(step);
+    if (step >= 3 && (!result || isStale)) {
+      generate();
+    }
+  };
+
+  // Reset style settings while preserving content and uploaded logo
+  const handleResetStyle = () => {
+    updateConfig({
+      colorMode: DEFAULT_CONFIG.colorMode,
+      customColorType: DEFAULT_CONFIG.customColorType,
+      solidColor: DEFAULT_CONFIG.solidColor,
+      gradientType: DEFAULT_CONFIG.gradientType,
+      gradientAngle: DEFAULT_CONFIG.gradientAngle,
+      gradientStops: DEFAULT_CONFIG.gradientStops,
+      gradientEnabled: DEFAULT_CONFIG.gradientEnabled,
+      eyeFrameColor: DEFAULT_CONFIG.eyeFrameColor,
+      eyeBallColor: DEFAULT_CONFIG.eyeBallColor,
+      foregroundColor: DEFAULT_CONFIG.foregroundColor,
+      backgroundColor: DEFAULT_CONFIG.backgroundColor,
+      transparentBackground: DEFAULT_CONFIG.transparentBackground,
+      bodyStyle: DEFAULT_CONFIG.bodyStyle,
+      bodyRounding: DEFAULT_CONFIG.bodyRounding,
+      smoothing: DEFAULT_CONFIG.smoothing,
+      eyeFrameStyle: DEFAULT_CONFIG.eyeFrameStyle,
+      eyeBallStyle: DEFAULT_CONFIG.eyeBallStyle,
+      ctaFrameConfig: DEFAULT_CONFIG.ctaFrameConfig,
+      centerLogoConfig: DEFAULT_CONFIG.centerLogoConfig,
+      outputResolution: DEFAULT_CONFIG.outputResolution,
+      skipScanValidation: DEFAULT_CONFIG.skipScanValidation,
+      errorCorrection: DEFAULT_CONFIG.errorCorrection,
+      tileSize: DEFAULT_CONFIG.tileSize,
+      generationMode: DEFAULT_CONFIG.generationMode,
     });
   };
 
   return (
-    <div className="min-h-screen bg-[#fcfbf7] text-[#18181b] relative font-sans flex flex-col selection:bg-[#fed766] selection:text-[#18181b]">
-      {/* Hand-Drawn Doodle Background Layer */}
-      <DoodleBackground />
+    <div className="min-h-screen bg-[#F5F4EF] text-[#16211B] relative flex flex-col font-sans selection:bg-[#E6EFE8] selection:text-[#1F4D3A]">
+      {/* Faint QR-module grid background with center radial opacity fade */}
+      <div className="qr-grid-background" aria-hidden="true">
+        <InteractiveGridBackground />
+      </div>
 
-      {/* Main Content Area (Sharp UI above blurred background) */}
+      {/* Main Container */}
       <div className="relative z-10 flex flex-col flex-1">
-        {/* Compact Product Header */}
-        <header className="w-full bg-[#fcfbf7]/95 backdrop-blur-xs border-b-2 border-[#18181b] sticky top-0 z-40">
-          <div className="max-w-[1040px] mx-auto px-2.5 sm:px-6 py-2 flex items-center justify-between gap-1.5 sm:gap-2">
+        {/* Navigation Header (Clean, unboxed layout matching reference) */}
+        <header className="w-full py-4 sm:py-5">
+          <div className="max-w-[1180px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
             {/* Brand Logo & Name */}
-            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               <div
-                className="w-9 h-9 rounded-xl bg-[#18181b] text-white flex items-center justify-center font-black text-base shadow-[2px_2px_0px_#18181b] border-2 border-[#18181b]"
+                className="w-8 h-8 rounded-lg bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-sm shadow-xs"
                 aria-hidden="true"
               >
-                <svg className="w-5 h-5 text-[#fed766]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <svg className="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                   <rect x="3" y="3" width="7" height="7" rx="1.5" />
                   <rect x="14" y="3" width="7" height="7" rx="1.5" />
                   <rect x="3" y="14" width="7" height="7" rx="1.5" />
                   <circle cx="17.5" cy="17.5" r="2.5" fill="currentColor" />
                 </svg>
               </div>
-              <span className="font-extrabold text-sm sm:text-lg tracking-tight text-[#18181b]">
+              <span className="font-extrabold text-base tracking-tight text-[#16211B]">
                 QR Logo Studio
               </span>
             </div>
 
-            {/* Navigation Actions */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5">
-              {/* How it works button - reachable on mobile via compact outlined button, >=44px touch target */}
+            {/* Navigation Links */}
+            <div className="flex items-center gap-3 sm:gap-6">
               <button
                 type="button"
                 onClick={() => setIsHelpOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-[#18181b] bg-white border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] hover:bg-[#faf8f2] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fed766] transition-all cursor-pointer"
-                title="How it works"
-                aria-label="How it works"
+                className="text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] transition-colors cursor-pointer"
               >
-                <HelpCircle size={15} aria-hidden="true" className="shrink-0 text-[#18181b]" />
-                <span className="hidden sm:inline">How it works</span>
+                How it works
               </button>
 
-              {/* Dynamic QRs button - reachable on mobile, >=44px touch target */}
               <button
                 type="button"
                 onClick={() => setIsDynamicManagerOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-[#18181b] bg-white border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] hover:bg-[#faf8f2] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fed766] transition-all cursor-pointer"
-                title="Manage Dynamic QR Links & Scan Analytics"
-                aria-label="Dynamic QRs"
+                className="text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] transition-colors cursor-pointer"
               >
-                <BarChart2 size={15} aria-hidden="true" className="text-emerald-700 shrink-0" />
-                <span className="hidden sm:inline">Dynamic QRs</span>
+                Dynamic QRs
               </button>
 
-              {/* Backend Status Pill - coherent outlined style, >=44px touch target/height, accessible name and non-color indicator */}
+              <button
+                type="button"
+                onClick={() => setIsTemplatesOpen(true)}
+                className="text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] transition-colors cursor-pointer"
+              >
+                Templates
+              </button>
+
+              {/* Status Pill Badge */}
               <div
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold text-[#18181b] bg-white border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b]"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4EA] text-[#065F46] text-xs font-medium shadow-2xs"
                 role="status"
                 aria-live="polite"
-                title={`API Status: ${backendOnline === true ? 'Connected' : backendOnline === false ? 'Offline' : 'Connecting'}`}
               >
                 <span
-                  aria-hidden="true"
-                  className={`w-2.5 h-2.5 rounded-full border border-[#18181b] shrink-0 ${
+                  className={`w-2 h-2 rounded-full shrink-0 ${
                     backendOnline === true
-                      ? 'bg-emerald-500'
+                      ? 'bg-[#10B981]'
                       : backendOnline === false
                       ? 'bg-rose-500'
-                      : 'bg-[#fed766] animate-pulse'
+                      : 'bg-amber-400 animate-pulse'
                   }`}
                 />
-                <span className="text-[10px] sm:text-[11px] font-extrabold text-[#18181b]">
-                  {backendOnline === true ? (
-                    <>
-                      <span className="sm:hidden">ON</span>
-                      <span className="hidden sm:inline">API Connected</span>
-                    </>
-                  ) : backendOnline === false ? (
-                    <>
-                      <span className="sm:hidden">OFF</span>
-                      <span className="hidden sm:inline">Offline</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="sm:hidden">...</span>
-                      <span className="hidden sm:inline">Connecting</span>
-                    </>
-                  )}
-                </span>
-                <span className="sr-only">
-                  {backendOnline === true ? 'API Connected' : backendOnline === false ? 'API Offline' : 'API Connecting'}
+                <span>
+                  {backendOnline === true ? 'Connected' : backendOnline === false ? 'Offline' : 'Connecting'}
                 </span>
               </div>
 
-              {/* API Docs - preserves existing responsive visibility (hidden md:inline-flex), >=44px height */}
+              {/* API Docs Link */}
               <a
                 href="http://127.0.0.1:8000/docs"
                 target="_blank"
                 rel="noreferrer"
-                className="hidden md:inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold text-[#18181b] bg-white border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] hover:bg-[#faf8f2] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fed766] transition-all cursor-pointer"
+                className="text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] inline-flex items-center gap-1 transition-colors"
                 title="FastAPI Interactive Swagger Docs"
-                aria-label="API Docs (opens in new tab)"
               >
                 <span>API Docs</span>
-                <ExternalLink size={13} aria-hidden="true" className="shrink-0 text-[#18181b]" />
+                <span className="text-[13px] leading-none">↗</span>
               </a>
+
+              {/* My Account */}
+              <button
+                type="button"
+                onClick={() => setIsAccountOpen(true)}
+                className="text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] transition-colors cursor-pointer hidden md:inline-block"
+              >
+                My Account
+              </button>
             </div>
           </div>
         </header>
 
-        {/* Compact Hero Headline Section with Background-Derived Visual Personality */}
-        <section className="pt-5 sm:pt-8 pb-3 sm:pb-4 text-center px-3 sm:px-4 max-w-3xl mx-auto flex flex-col items-center">
-          {/* Subtle Studio Pill Tag Echoing Background Motifs */}
-          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-[#fcfbf7]/90 backdrop-blur-xs border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] mb-2.5 sm:mb-3 select-none">
-            <span aria-hidden="true" className="w-2.5 h-2.5 rounded-full bg-[#deb026] border border-[#18181b]" />
-            <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#18181b]">
-              Artistic QR Studio
-            </span>
-            <span aria-hidden="true" className="text-xs">✨</span>
-          </div>
+        {/* Main Content Area */}
+        <main className="w-full max-w-[1180px] mx-auto px-4 sm:px-6 flex-1 flex flex-col pb-10">
+          {/* Hero Row: Left headline & Right segmented mode control */}
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6 sm:mb-8">
+            <div>
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#16211B]">
+                Small code. <span className="text-[#1F4D3A]">Big personality.</span>
+              </h1>
+              <p className="text-xs sm:text-sm text-[#6B7468] mt-1.5">
+                Create custom QR codes with your logo, colors, and style.
+              </p>
+            </div>
 
-          <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-[3.25rem] font-black text-[#18181b] tracking-tight leading-tight flex flex-wrap items-center justify-center gap-x-2 sm:gap-x-3 gap-y-1.5">
-            <span className="bg-[#fcfbf7]/85 backdrop-blur-xs px-2.5 py-0.5 rounded-xl border border-[#18181b]/15 shadow-2xs">Small code.</span>
-            <span className="relative inline-block">
-              <span className="relative z-10 px-2.5 sm:px-3 py-0.5 rounded-xl sm:rounded-2xl bg-[#deb026] border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] sm:shadow-[3px_3px_0px_#18181b] inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap text-[#18181b]">
-                <span>Big personality.</span>
-                <svg
-                  aria-hidden="true"
-                  className="w-4 h-4 sm:w-5 sm:h-5 text-[#18181b] shrink-0"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                >
-                  {/* Playful rounded cross icon matching background motif */}
-                  <path d="M10 3a2 2 0 0 1 4 0v5h5a2 2 0 1 1 0 4h-5v5a2 2 0 1 1-4 0v-5H5a2 2 0 1 1 0-4h5V3z" />
-                </svg>
-              </span>
-            </span>
-          </h1>
-
-          <div className="mt-3 sm:mt-3.5 max-w-lg mx-auto">
-            <p className="text-xs sm:text-sm md:text-base text-[#18181b] font-bold inline-block px-3 sm:px-3.5 py-1.5 rounded-xl bg-[#fcfbf7]/90 backdrop-blur-xs border border-[#18181b]/15 shadow-2xs">
-              Create custom QR codes with your logo, colors, and style.
-            </p>
-          </div>
-        </section>
-
-        {/* Workspace: Signature Notched Outer Panel enclosing Full Form & Preview */}
-        <main className="w-full px-4 sm:px-8 pb-16 flex-1">
-          <NotchedPanel
-            modeSelector={
+            {/* Segmented Mode Control (Right-aligned in hero band) */}
+            <div className="shrink-0">
               <ModeSelector
                 currentMode={config.studioMode || 'center_logo'}
                 onModeChange={(mode) => updateConfig({ studioMode: mode })}
                 disabled={isGenerating}
               />
-            }
-          >
-            {/* Desktop 2-Column Grid / Mobile Stacked Layout */}
-            <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] gap-6 lg:gap-8 items-start">
-              {/* Left Column: Natural scrolling long form */}
-              <div className="min-w-0">
-                <QRCodeLogoForm
-                  config={config}
-                  limits={tileLimits}
-                  onConfigChange={updateConfig}
-                  onApplyPreset={applyPreset}
-                  logoFile={logoFile}
-                  logoPreviewUrl={logoPreviewUrl}
-                  onLogoFileSelect={setLogoFile}
-                  onLoadSampleLogo={loadSampleLogo}
-                  onSubmit={generate}
-                  onResetAll={resetAll}
-                  isGenerating={isGenerating}
-                  error={error}
-                  backendOnline={backendOnline}
+            </div>
+          </div>
+
+          {/* Two-Card Responsive Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Card: 7 Columns - The Wizard Card */}
+            <div className="lg:col-span-7 bg-white rounded-[28px] border border-[#E4E2D9] p-6 sm:p-7 shadow-sm flex flex-col">
+              <div>
+                {/* Stepper directly inside card top */}
+                <WizardStepper
+                  currentStep={currentStep}
+                  completedSteps={completedSteps}
+                  onStepClick={handleStepClick}
                 />
+
+                {/* Step Error Notice if present */}
+                {stepError && (
+                  <div className="mt-4 p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle size={15} className="shrink-0" />
+                      <span>{stepError}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setStepError(null)}
+                      className="text-rose-500 hover:text-rose-800 cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+
+                {/* Step Body */}
+                <div className="mt-4">
+                  {currentStep === 1 && (
+                    <StepContent
+                      config={config}
+                      registry={registry}
+                      contentValidation={contentValidation}
+                      needsDynamicSave={needsDynamicSave}
+                      onSelectContentType={selectContentType}
+                      onUpdateContent={updateContent}
+                      onUpdateConfig={updateConfig}
+                      onSaveDynamic={saveDynamic}
+                    />
+                  )}
+
+                  {currentStep === 2 && (
+                    <StepLogo
+                      config={config}
+                      logoFile={logoFile}
+                      logoPreviewUrl={logoPreviewUrl}
+                      logoDimensions={logoDimensions}
+                      onLogoFileSelect={setLogoFile}
+                      onLoadSampleLogo={loadSampleLogo}
+                      onUpdateConfig={updateConfig}
+                    />
+                  )}
+
+                  {currentStep === 3 && (
+                    <StepStyle
+                      config={config}
+                      limits={tileLimits}
+                      logoFile={logoFile}
+                      logoPreviewUrl={logoPreviewUrl}
+                      onUpdateConfig={updateConfig}
+                      onResetStyle={handleResetStyle}
+                      onLogoFileSelect={setLogoFile}
+                    />
+                  )}
+
+                  {currentStep === 4 && (
+                    <StepExport
+                      config={config}
+                      result={result}
+                      validation={validation}
+                      isGenerating={isGenerating}
+                      isStale={isStale}
+                      exportState={exportState}
+                      onUpdateConfig={updateConfig}
+                      onDownload={downloadResult}
+                      onGenerate={generate}
+                      disabled={isGenerating}
+                    />
+                  )}
+                </div>
               </div>
 
-              {/* Right Column: Preview & Diagnostics (Sticky when viewport allows) */}
-              <div className="lg:sticky lg:top-20 self-start min-w-0">
-                <QRCodeLogoPreview
-                  result={result}
-                  logoPreviewUrl={logoPreviewUrl}
-                  isGenerating={isGenerating}
-                  isStale={isStale}
-                  onDownload={downloadResult}
-                  selectedDownloadFormat={config.downloadFormat}
-                  onDownloadFormatChange={(fmt) => updateConfig({ downloadFormat: fmt })}
-                  onRegenerate={generate}
-                  onGenerate={generate}
-                  canGenerate={canGenerate}
-                />
+              {/* Card Footer: [← Back] and [Next: {Step} →] */}
+              <div className="pt-4 mt-6 border-t border-[#F0EFEA] flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  disabled={currentStep === 1 || isGenerating}
+                  onClick={handleBack}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A] ${
+                    currentStep === 1
+                      ? 'opacity-40 text-[#6B7468] cursor-not-allowed bg-transparent'
+                      : 'text-[#16211B] bg-white border border-[#E4E2D9] hover:bg-[#F5F4EF] hover:border-[#1F4D3A] cursor-pointer'
+                  }`}
+                >
+                  <span>← Back</span>
+                </button>
+
+                {currentStep === 3 && (
+                  <button
+                    type="button"
+                    onClick={handleResetStyle}
+                    className="inline-flex items-center gap-1 text-xs text-[#6B7468] hover:text-[#16211B] transition-colors cursor-pointer"
+                  >
+                    <RotateCcw size={12} />
+                    <span>Reset style</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  disabled={isGenerating || isExporting}
+                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#1F4D3A] hover:bg-[#16382B] shadow-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A] cursor-pointer"
+                >
+                  {currentStep === 1 ? (
+                    <span>Next: Logo →</span>
+                  ) : currentStep === 2 ? (
+                    <span>Next: Style →</span>
+                  ) : currentStep === 3 ? (
+                    <span>Next: Export →</span>
+                  ) : isGenerating ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Rendering...</span>
+                    </>
+                  ) : (!result || isStale) ? (
+                    <>
+                      <Sparkles size={14} />
+                      <span>Generate QR code</span>
+                    </>
+                  ) : isExporting ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Exporting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download size={14} />
+                      <span>Download .{config.downloadFormat?.toUpperCase() || 'PNG'}</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
-          </NotchedPanel>
-        </main>
 
-        {/* Compact Footer */}
-        <footer className="w-full border-t border-slate-200/80 py-4 text-center text-xs text-slate-500 bg-[#fcfbf7]">
-          <p>
+            {/* Right Card: 5 Columns - The QR Preview Card */}
+            <div className="lg:col-span-5 bg-white rounded-[28px] border border-[#E4E2D9] p-6 sm:p-7 shadow-sm sticky top-6">
+              <PersistentPreview
+                result={result}
+                validation={validation}
+                isGenerating={isGenerating}
+                isStale={isStale}
+                error={error}
+                config={config}
+                exportState={exportState}
+                onUpdateConfig={updateConfig}
+                onDownload={downloadResult}
+                onGenerate={generate}
+                disabled={isGenerating}
+              />
+            </div>
+          </div>
+
+          {/* Bottom Page Footer */}
+          <footer className="text-center mt-12 text-xs text-[#8B9388]">
             QR Logo Studio — High-precision brand badges and artistic dot-matrix QR codes with measured Reed-Solomon error-correction budgets.
-          </p>
-        </footer>
+          </footer>
+        </main>
       </div>
 
       {/* Dynamic QR & Tracking Analytics Modal */}
@@ -256,59 +471,208 @@ export const QRCodeLogoPage: React.FC = () => {
         onSelectDynamicQR={handleSelectDynamicQR}
       />
 
+      {/* Templates Modal */}
+      {isTemplatesOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16211B]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#E4E2D9] rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-elevated relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setIsTemplatesOpen(false)}
+              className="absolute top-4 right-4 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#6B7468] hover:text-[#16211B] hover:bg-[#F5F4EF] transition-colors cursor-pointer"
+              aria-label="Close dialog"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+
+            <h3 className="text-xl font-bold text-[#16211B] tracking-tight mb-2">
+              Curated Style Templates
+            </h3>
+            <p className="text-xs sm:text-sm text-[#6B7468] mb-6">
+              Choose from designer-crafted palettes, module shapes, and framing presets:
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                {
+                  title: 'Forest Brand',
+                  desc: 'Signature dark green with mint accent',
+                  apply: () =>
+                    updateConfig({
+                      foregroundColor: '#1F3D25',
+                      solidColor: '#1F3D25',
+                      backgroundColor: '#FFFFFF',
+                      eyeFrameColor: '#2FBF5B',
+                      eyeBallColor: '#1F3D25',
+                      bodyStyle: 'dots',
+                      eyeFrameStyle: 'rounded',
+                      eyeBallStyle: 'rounded',
+                    }),
+                },
+                {
+                  title: 'Midnight Slate',
+                  desc: 'Deep navy modules with crisp white canvas',
+                  apply: () =>
+                    updateConfig({
+                      foregroundColor: '#0F172A',
+                      solidColor: '#0F172A',
+                      backgroundColor: '#FFFFFF',
+                      eyeFrameColor: '#0284C7',
+                      eyeBallColor: '#0F172A',
+                      bodyStyle: 'dots',
+                      eyeFrameStyle: 'rounded',
+                      eyeBallStyle: 'rounded',
+                    }),
+                },
+                {
+                  title: 'Corporate Crisp',
+                  desc: 'Clean square precision with high contrast',
+                  apply: () =>
+                    updateConfig({
+                      foregroundColor: '#18181B',
+                      solidColor: '#18181B',
+                      backgroundColor: '#FFFFFF',
+                      eyeFrameColor: '#18181B',
+                      eyeBallColor: '#18181B',
+                      bodyStyle: 'square',
+                      eyeFrameStyle: 'square',
+                      eyeBallStyle: 'square',
+                    }),
+                },
+              ].map((tmpl, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    tmpl.apply();
+                    setIsTemplatesOpen(false);
+                  }}
+                  className="p-4 rounded-2xl border border-[#E4E2D9] text-left hover:border-[#1F4D3A] hover:bg-[#F5F4EF] transition-all cursor-pointer"
+                >
+                  <span className="font-bold text-xs text-[#16211B] block">{tmpl.title}</span>
+                  <span className="text-[11px] text-[#6B7468] block mt-1">{tmpl.desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* My Account Modal */}
+      {isAccountOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16211B]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#E4E2D9] rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-elevated relative animate-in fade-in zoom-in-95 duration-150">
+            <button
+              type="button"
+              onClick={() => setIsAccountOpen(false)}
+              className="absolute top-4 right-4 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#6B7468] hover:text-[#16211B] hover:bg-[#F5F4EF] transition-colors cursor-pointer"
+              aria-label="Close dialog"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-[#E6EFE8] text-[#1F4D3A] flex items-center justify-center">
+                <User size={20} />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-[#16211B]">Studio Workspace</h3>
+                <span className="text-xs text-[#6B7468]">Local Developer Mode</span>
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-[#F5F4EF] rounded-2xl border border-[#E4E2D9] text-xs space-y-2 text-[#4B5563]">
+              <div className="flex justify-between">
+                <span>Backend Status:</span>
+                <span className="font-bold text-[#1F4D3A]">
+                  {backendOnline ? 'Connected (Port 8000)' : 'Offline'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Storage Engine:</span>
+                <span className="font-semibold text-[#16211B]">SQLite WAL + Fast Artifacts</span>
+              </div>
+              <div className="flex justify-between">
+                <span>License:</span>
+                <span className="font-semibold text-[#16211B]">Standard Studio v1.0</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsAccountOpen(false)}
+              className="mt-6 w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-[#1F4D3A] text-white hover:bg-[#16382B] shadow-xs transition-all cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* "How it works" Modal */}
       {isHelpOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#18181b]/50 backdrop-blur-xs">
-          <div className="bg-white border-2 border-[#18181b] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-hard relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16211B]/40 backdrop-blur-xs">
+          <div className="bg-white border border-[#E4E2D9] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-elevated relative animate-in fade-in zoom-in-95 duration-150">
             <button
               type="button"
               onClick={() => setIsHelpOpen(false)}
-              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-[#18181b] hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fed766]"
+              className="absolute top-4 right-4 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#6B7468] hover:text-[#16211B] hover:bg-[#F5F4EF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A] cursor-pointer"
               aria-label="Close dialog"
             >
-              <X size={20} aria-hidden="true" />
+              <X size={18} aria-hidden="true" />
             </button>
 
-            <h3 className="text-xl font-extrabold text-[#18181b] tracking-tight mb-2">
-              How QR Logo Studio works
+            <h3 className="text-xl font-bold text-[#16211B] tracking-tight mb-2">
+              How QR Logo Studio Works
             </h3>
-            <p className="text-xs sm:text-sm text-slate-600 mb-6">
-              Generate scannable, high-personality QR codes with your brand identity in three simple steps:
+            <p className="text-xs sm:text-sm text-[#6B7468] mb-6">
+              Create production-grade, validated QR codes tailored to your brand in four guided steps:
             </p>
 
             <div className="space-y-4">
               <div className="flex items-start gap-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[#fed766] border border-[#18181b] text-[#18181b] flex items-center justify-center font-extrabold text-sm shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[#E6EFE8] text-[#1F4D3A] flex items-center justify-center font-bold text-sm shrink-0">
                   1
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#18181b]">Choose your mode & content</h4>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Select Center Logo, Logo Silhouette, or Classic Styled. Choose your payload type (Website, vCard, Wi-Fi, WhatsApp, etc.).
+                  <h4 className="text-xs sm:text-sm font-bold text-[#16211B]">Content & Destination</h4>
+                  <p className="text-xs text-[#6B7468] mt-0.5">
+                    Select from 57 supported formats including URLs with campaign UTM parameters, vCards, Wi-Fi networks, and cryptocurrency requests.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[#fed766] border border-[#18181b] text-[#18181b] flex items-center justify-center font-extrabold text-sm shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[#E6EFE8] text-[#1F4D3A] flex items-center justify-center font-bold text-sm shrink-0">
                   2
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#18181b]">Customize style & colors</h4>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Upload your brand logo, pick from custom body shapes and eye styles, and adjust colors with solid or gradient options.
+                  <h4 className="text-xs sm:text-sm font-bold text-[#16211B]">Brand Logo & Mask</h4>
+                  <p className="text-xs text-[#6B7468] mt-0.5">
+                    Upload your vector or raster brand mark, trim transparent margins, or provide a silhouette shape mask.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5">
-                <div className="w-8 h-8 rounded-xl bg-[#fed766] border border-[#18181b] text-[#18181b] flex items-center justify-center font-extrabold text-sm shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-[#E6EFE8] text-[#1F4D3A] flex items-center justify-center font-bold text-sm shrink-0">
                   3
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-[#18181b]">Generate & export</h4>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Click Generate to verify optical camera readability, check Reed-Solomon margins, and download high-resolution PNG, SVG, or WEBP.
+                  <h4 className="text-xs sm:text-sm font-bold text-[#16211B]">Style & Color Palette</h4>
+                  <p className="text-xs text-[#6B7468] mt-0.5">
+                    Customize body shapes, corner finder eyes, solid hues or multi-stop gradients, and CTA banner frames.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3.5">
+                <div className="w-8 h-8 rounded-xl bg-[#E6EFE8] text-[#1F4D3A] flex items-center justify-center font-bold text-sm shrink-0">
+                  4
+                </div>
+                <div>
+                  <h4 className="text-xs sm:text-sm font-bold text-[#16211B]">Automated Verification & Export</h4>
+                  <p className="text-xs text-[#6B7468] mt-0.5">
+                    Inspect decoder reliability evidence and download in vector SVG, print-ready PDF, PNG, WEBP, or JPEG.
                   </p>
                 </div>
               </div>
@@ -317,9 +681,9 @@ export const QRCodeLogoPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsHelpOpen(false)}
-              className="mt-6 w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-[#fed766] text-[#18181b] border-2 border-[#18181b] shadow-hard-sm hover:translate-x-[1px] hover:translate-y-[1px] transition-all"
+              className="mt-6 w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-[#1F4D3A] text-white hover:bg-[#16382B] shadow-xs transition-all cursor-pointer"
             >
-              Got it, let's create!
+              Got it, let's build!
             </button>
           </div>
         </div>

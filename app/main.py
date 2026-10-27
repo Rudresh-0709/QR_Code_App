@@ -17,6 +17,12 @@ from app.db.database import init_db
 async def lifespan(app: FastAPI):
     # Initialize SQLite database tables on startup
     init_db()
+    from app.db.phase3_migrations import upgrade
+    upgrade()
+    from app.services.bulk_jobs import recover_jobs
+    from app.db.database import SessionLocal
+    with SessionLocal() as db:
+        recover_jobs(db)
     yield
 
 
@@ -39,6 +45,14 @@ app.add_middleware(
 # Register Core API Routers
 app.include_router(router)
 app.include_router(center_logo_router)
+from app.api.studio_routes import router as studio_router
+app.include_router(studio_router)
+from app.api.image_qr_routes import router as image_qr_router
+app.include_router(image_qr_router)
+from app.api.project_routes import router as project_router
+app.include_router(project_router)
+from app.api.bulk_routes import router as bulk_router
+app.include_router(bulk_router)
 app.include_router(dynamic_router)
 app.include_router(redirect_router)
 

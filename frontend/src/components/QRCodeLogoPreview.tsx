@@ -279,7 +279,7 @@ export const QRCodeLogoPreview: React.FC<Props> = ({
             <Loader2 size={36} className="animate-spin text-[#18181b] mb-3" />
             <h4 className="text-base font-bold text-[#18181b]">Rendering QR Code...</h4>
             <p className="text-xs text-slate-500 max-w-xs mt-1">
-              Applying shapes, colors, and verifying Reed-Solomon codeword scan safety.
+              Applying shapes and colors, then checking software readability.
             </p>
           </div>
         )}

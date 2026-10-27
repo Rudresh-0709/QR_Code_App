@@ -257,6 +257,9 @@ class MultiQRReport:
     reported_adjustments: list[str] = field(default_factory=list)
     limitations: list[str] = field(default_factory=list)
 
+    validation: dict[str, Any] = field(default_factory=dict)
+    functional_render_settings: dict[str, Any] = field(default_factory=dict)
+
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 

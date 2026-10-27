@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import ipaddress
+import os
 import re
 from typing import Dict, Any
 from fastapi import Request
@@ -95,22 +97,32 @@ def parse_user_agent(ua_string: str) -> Dict[str, str]:
 
 
 def parse_geolocation(request: Request) -> Dict[str, str]:
-    """Extract location from headers or fallback."""
-    country = request.headers.get("cf-ipcountry") or request.headers.get("x-country-code")
-    city = request.headers.get("cf-ipcity") or request.headers.get("x-city-name")
+    """Use geolocation headers only from an explicitly trusted proxy peer.
 
-    if not country:
-        # Default fallback for local testing
-        country = "United States"
-        city = "New York"
-    else:
-        country = country.strip().upper()
-        city = city.strip() if city else "Unknown"
-
-    return {
-        "country": country,
-        "city": city,
-    }
+    No IP-to-location lookup is performed and no location is invented for local scans.
+    Existing stored scan history is left unchanged.
+    """
+    unknown = {"country": "Unknown", "city": "Unknown"}
+    try:
+        peer = ipaddress.ip_address(request.client.host) if request.client else None
+    except ValueError:
+        return unknown
+    trusted = False
+    for raw in os.getenv("QRSTUDIO_TRUSTED_PROXY_IPS", "").split(","):
+        try:
+            if peer is not None and peer in ipaddress.ip_network(raw.strip(), strict=False):
+                trusted = True
+        except ValueError:
+            continue
+    if not trusted:
+        return unknown
+    country = (request.headers.get("cf-ipcountry") or request.headers.get("x-country-code") or "").strip().upper()
+    if not re.fullmatch(r"[A-Z]{2}", country) or country in {"XX", "T1"}:
+        return unknown
+    city = (request.headers.get("cf-ipcity") or request.headers.get("x-city-name") or "").strip()
+    if not city or len(city) > 60 or any(ord(char) < 32 for char in city):
+        city = "Unknown"
+    return {"country": country, "city": city}
 
 
 def extract_scan_metadata(request: Request) -> Dict[str, Any]:

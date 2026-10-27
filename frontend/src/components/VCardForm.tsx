@@ -97,17 +97,17 @@ export const VCardForm: React.FC<VCardFormProps> = ({
   );
 
   return (
-    <div className="vcard-form-container space-y-3 pt-1">
+    <div className="vcard-form-container space-y-3.5 pt-1">
       {/* Format Selection & Fast Scan Tip */}
-      <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#fcfbf7] border-2 border-[#18181b]">
+      <div className="flex items-center justify-between gap-2 p-1.5 rounded-xl bg-[#FAFAF8] border border-[#E4E2D9]">
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-bold text-[#18181b]">Card Format:</span>
+          <span className="text-[11px] font-semibold text-[#16211B] pl-1.5">Format:</span>
           <button
             type="button"
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
               cardFormat === 'vcard'
-                ? 'bg-[#deb026] text-[#18181b] border-2 border-[#18181b] shadow-2xs'
-                : 'bg-white text-slate-700 hover:text-[#18181b] hover:bg-[#faf8f2] border-2 border-slate-200'
+                ? 'bg-[#1F4D3A] text-white shadow-2xs'
+                : 'text-[#6B7468] hover:text-[#16211B] hover:bg-white'
             }`}
             onClick={() => handleFormatChange('vcard')}
             disabled={disabled}
@@ -116,50 +116,50 @@ export const VCardForm: React.FC<VCardFormProps> = ({
           </button>
           <button
             type="button"
-            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
               cardFormat === 'mecard'
-                ? 'bg-[#deb026] text-[#18181b] border-2 border-[#18181b] shadow-2xs'
-                : 'bg-white text-slate-700 hover:text-[#18181b] hover:bg-[#faf8f2] border-2 border-slate-200'
+                ? 'bg-[#1F4D3A] text-white shadow-2xs'
+                : 'text-[#6B7468] hover:text-[#16211B] hover:bg-white'
             }`}
             onClick={() => handleFormatChange('mecard')}
             disabled={disabled}
           >
-            <Zap size={11} aria-hidden="true" className="text-[#18181b]" />
+            <Zap size={12} aria-hidden="true" className={cardFormat === 'mecard' ? 'text-white' : 'text-[#1F4D3A]'} />
             <span>MECARD (Fast Scan)</span>
           </button>
         </div>
-        <span className="text-[10px] text-slate-600 font-bold hidden sm:inline">
+        <span className="text-[11px] text-[#6B7468] font-medium hidden sm:inline pr-2">
           {cardFormat === 'mecard' ? '35% fewer modules' : 'Standard RFC 2426'}
         </span>
       </div>
 
       {/* Action Toolbar */}
-      <div className="flex items-center justify-between flex-wrap gap-2 pb-1 border-b border-slate-200">
-        <div className="flex items-center gap-1.5 text-xs text-slate-700 font-bold">
-          <Contact size={14} aria-hidden="true" className="text-[#18181b]" />
-          <span>Electronic Business Card (vCard 3.0)</span>
+      <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-[#F0EFEA]">
+        <div className="flex items-center gap-1.5 text-xs text-[#16211B] font-semibold">
+          <Contact size={15} aria-hidden="true" className="text-[#1F4D3A]" />
+          <span>Electronic Business Card ({cardFormat === 'mecard' ? 'MECARD' : 'vCard 3.0'})</span>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="text-xs px-2.5 py-1 rounded-xl border-2 border-slate-200 hover:border-[#18181b] bg-white hover:bg-[#faf8f2] text-slate-800 font-bold flex items-center gap-1 transition-all shadow-2xs"
+            className="text-xs px-3 py-1.5 rounded-xl border border-[#E4E2D9] hover:border-[#1F4D3A]/40 bg-white hover:bg-[#FAFAF8] text-[#16211B] font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
             onClick={handleLoadSample}
             disabled={disabled}
             title="Load sample contact information"
           >
-            <Sparkles size={12} aria-hidden="true" className="text-amber-500" />
+            <Sparkles size={13} aria-hidden="true" className="text-[#1F4D3A]" />
             <span>Sample Contact</span>
           </button>
 
           <button
             type="button"
-            className="text-xs px-2.5 py-1 rounded-xl border-2 border-slate-200 hover:border-[#18181b] bg-white hover:bg-[#faf8f2] text-slate-800 font-bold flex items-center gap-1 transition-all shadow-2xs"
+            className="text-xs px-3 py-1.5 rounded-xl border border-[#E4E2D9] hover:border-[#1F4D3A]/40 bg-white hover:bg-[#FAFAF8] text-[#16211B] font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
             onClick={() => fileInputRef.current?.click()}
             disabled={disabled}
             title="Import existing .vcf / .vcard file"
           >
-            <Upload size={12} aria-hidden="true" className="text-slate-800" />
+            <Upload size={13} aria-hidden="true" className="text-[#6B7468]" />
             <span>Load .vcf File</span>
           </button>
 
@@ -174,28 +174,28 @@ export const VCardForm: React.FC<VCardFormProps> = ({
           {hasData && (
             <button
               type="button"
-              className="text-xs px-2 py-1 rounded-xl border-2 border-slate-200 hover:border-rose-500 text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+              className="text-xs p-1.5 rounded-xl border border-[#E4E2D9] hover:border-rose-400 text-[#6B7468] hover:text-rose-600 hover:bg-rose-50/50 transition-colors cursor-pointer"
               onClick={handleClear}
               disabled={disabled}
               title="Clear all fields"
             >
-              <Trash2 size={13} aria-hidden="true" />
+              <Trash2 size={14} aria-hidden="true" />
             </button>
           )}
         </div>
       </div>
 
       {/* Name Fields (2 columns) */}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+          <label className="text-[11px] font-semibold text-[#6B7468] mb-1 block">
             First Name
           </label>
           <div className="relative flex items-center">
-            <User size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+            <User size={14} className="absolute left-2.5 text-[#9CA3AF] pointer-events-none" />
             <input
               type="text"
-              className="text-input-styled pl-8! text-xs! py-2!"
+              className="w-full pl-8 pr-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/20 focus:border-[#1F4D3A] transition-all shadow-2xs"
               placeholder="e.g. Lotus"
               value={vcardData.firstName}
               onChange={(e) => handleFieldChange('firstName', e.target.value)}
@@ -205,14 +205,14 @@ export const VCardForm: React.FC<VCardFormProps> = ({
         </div>
 
         <div>
-          <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+          <label className="text-[11px] font-semibold text-[#6B7468] mb-1 block">
             Last Name
           </label>
           <div className="relative flex items-center">
-            <User size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+            <User size={14} className="absolute left-2.5 text-[#9CA3AF] pointer-events-none" />
             <input
               type="text"
-              className="text-input-styled pl-8! text-xs! py-2!"
+              className="w-full pl-8 pr-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/20 focus:border-[#1F4D3A] transition-all shadow-2xs"
               placeholder="e.g. Studio"
               value={vcardData.lastName}
               onChange={(e) => handleFieldChange('lastName', e.target.value)}
@@ -223,16 +223,16 @@ export const VCardForm: React.FC<VCardFormProps> = ({
       </div>
 
       {/* Contact Fields (Phone & Email) */}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+          <label className="text-[11px] font-semibold text-[#6B7468] mb-1 block">
             Phone / Mobile
           </label>
           <div className="relative flex items-center">
-            <Phone size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+            <Phone size={14} className="absolute left-2.5 text-[#9CA3AF] pointer-events-none" />
             <input
               type="tel"
-              className="text-input-styled pl-8! text-xs! py-2!"
+              className="w-full pl-8 pr-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/20 focus:border-[#1F4D3A] transition-all shadow-2xs"
               placeholder="+1 555-019-2834"
               value={vcardData.phone}
               onChange={(e) => handleFieldChange('phone', e.target.value)}
@@ -242,14 +242,14 @@ export const VCardForm: React.FC<VCardFormProps> = ({
         </div>
 
         <div>
-          <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+          <label className="text-[11px] font-semibold text-[#6B7468] mb-1 block">
             Email Address
           </label>
           <div className="relative flex items-center">
-            <Mail size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+            <Mail size={14} className="absolute left-2.5 text-[#9CA3AF] pointer-events-none" />
             <input
               type="email"
-              className="text-input-styled pl-8! text-xs! py-2!"
+              className="w-full pl-8 pr-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/20 focus:border-[#1F4D3A] transition-all shadow-2xs"
               placeholder="contact@studio.design"
               value={vcardData.email}
               onChange={(e) => handleFieldChange('email', e.target.value)}
@@ -260,16 +260,16 @@ export const VCardForm: React.FC<VCardFormProps> = ({
       </div>
 
       {/* Organization Fields (Company & Job Title) */}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+          <label className="text-[11px] font-semibold text-[#6B7468] mb-1 block">
             Company / Org
           </label>
           <div className="relative flex items-center">
-            <Building2 size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+            <Building2 size={14} className="absolute left-2.5 text-[#9CA3AF] pointer-events-none" />
             <input
               type="text"
-              className="text-input-styled pl-8! text-xs! py-2!"
+              className="w-full pl-8 pr-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/20 focus:border-[#1F4D3A] transition-all shadow-2xs"
               placeholder="Lotus Creative Studio"
               value={vcardData.company}
               onChange={(e) => handleFieldChange('company', e.target.value)}
@@ -279,14 +279,14 @@ export const VCardForm: React.FC<VCardFormProps> = ({
         </div>
 
         <div>
-          <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+          <label className="text-[11px] font-semibold text-[#6B7468] mb-1 block">
             Job Title
           </label>
           <div className="relative flex items-center">
-            <Briefcase size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+            <Briefcase size={14} className="absolute left-2.5 text-[#9CA3AF] pointer-events-none" />
             <input
               type="text"
-              className="text-input-styled pl-8! text-xs! py-2!"
+              className="w-full pl-8 pr-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/20 focus:border-[#1F4D3A] transition-all shadow-2xs"
               placeholder="Creative Director"
               value={vcardData.jobTitle}
               onChange={(e) => handleFieldChange('jobTitle', e.target.value)}
@@ -298,14 +298,14 @@ export const VCardForm: React.FC<VCardFormProps> = ({
 
       {/* Website URL */}
       <div>
-        <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+        <label className="text-[11px] font-semibold text-[#6B7468] mb-1 block">
           Website URL
         </label>
         <div className="relative flex items-center">
-          <Globe size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+          <Globe size={14} className="absolute left-2.5 text-[#9CA3AF] pointer-events-none" />
           <input
             type="url"
-            className="text-input-styled pl-8! text-xs! py-2!"
+            className="w-full pl-8 pr-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/20 focus:border-[#1F4D3A] transition-all shadow-2xs"
             placeholder="https://lotusstudio.design"
             value={vcardData.website}
             onChange={(e) => handleFieldChange('website', e.target.value)}
@@ -316,14 +316,14 @@ export const VCardForm: React.FC<VCardFormProps> = ({
 
       {/* Street Address */}
       <div>
-        <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+        <label className="text-[11px] font-semibold text-[#6B7468] mb-1 block">
           Office / Street Address
         </label>
         <div className="relative flex items-center">
-          <MapPin size={14} className="absolute left-2.5 text-slate-400 pointer-events-none" />
+          <MapPin size={14} className="absolute left-2.5 text-[#9CA3AF] pointer-events-none" />
           <input
             type="text"
-            className="text-input-styled pl-8! text-xs! py-2!"
+            className="w-full pl-8 pr-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/20 focus:border-[#1F4D3A] transition-all shadow-2xs"
             placeholder="742 Evergreen Terrace, Springfield, OR"
             value={vcardData.address}
             onChange={(e) => handleFieldChange('address', e.target.value)}
@@ -335,24 +335,24 @@ export const VCardForm: React.FC<VCardFormProps> = ({
       {/* Quick Summary Pill & Fast Scan Tip */}
       <div className="space-y-2 pt-1">
         {hasData && (
-          <div className="p-3 rounded-xl bg-white border-2 border-[#18181b] shadow-2xs flex items-center justify-between text-xs text-[#18181b]">
-            <div className="flex items-center gap-1.5 truncate">
-              <CheckCircle2 size={15} aria-hidden="true" className="text-emerald-700 shrink-0" />
-              <span className="font-bold truncate">
+          <div className="p-3 rounded-xl bg-[#FAFAF8] border border-[#E4E2D9] shadow-2xs flex items-center justify-between text-xs text-[#16211B]">
+            <div className="flex items-center gap-2 truncate">
+              <CheckCircle2 size={16} aria-hidden="true" className="text-[#1F4D3A] shrink-0" />
+              <span className="font-semibold truncate">
                 {fullName || vcardData.company || 'Contact Card'}
                 {vcardData.jobTitle ? ` (${vcardData.jobTitle})` : ''}
               </span>
             </div>
-            <span className="text-[10px] uppercase font-extrabold text-[#18181b] bg-[#fed766] px-2 py-0.5 rounded-full border border-[#18181b] shrink-0">
+            <span className="text-[10px] uppercase font-bold text-[#1F4D3A] bg-[#E6EFE8] px-2.5 py-0.5 rounded-full border border-[#1F4D3A]/20 shrink-0">
               {cardFormat === 'mecard' ? 'MECARD' : 'vCard 3.0'}
             </span>
           </div>
         )}
 
-        <div className="p-3 rounded-xl bg-[#fffdf5] border-2 border-[#18181b] flex items-start gap-2 text-xs text-slate-800 leading-snug">
-          <Zap size={15} aria-hidden="true" className="text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-3 rounded-xl bg-[#FAFAF8] border border-[#E4E2D9] flex items-start gap-2.5 text-xs text-[#6B7468] leading-relaxed">
+          <Zap size={15} aria-hidden="true" className="text-[#1F4D3A] shrink-0 mt-0.5" />
           <div>
-            <strong className="text-[#18181b]">Camera Scan Tip:</strong> For instant mobile scanning across all iPhones and Android devices, keep only essential fields (Name, Phone, Email, Company) and use <strong>Balanced Mode</strong> so phone cameras lock on in under 1 second.
+            <strong className="text-[#16211B] font-semibold">Camera Scan Tip:</strong> Keep essential fields (Name, Phone, Email, Company) to reduce QR density and maximize scan speed on all phones.
           </div>
         </div>
       </div>

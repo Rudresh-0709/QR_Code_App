@@ -201,6 +201,7 @@ class UniversalScanOptimizer:
         eye_frame_style: str = "rounded",
         eye_ball_style: str = "rounded",
         module_gap: float = 0.0,
+        transparent_background: bool = False,
     ) -> Image.Image:
         """Render a standalone scannable QR symbol with dedicated quiet zone clearance."""
         total_size = placement.size_px
@@ -235,10 +236,13 @@ class UniversalScanOptimizer:
             eye_frame_style=effective_frame,
             eye_ball_style=effective_ball,
             module_gap=module_gap,
+            transparent_background=transparent_background,
         )
 
+        tile.info["applied_settings"] = {"body_style": body_style, "body_rounding": effective_rounding,
+            "eye_frame_style": effective_frame, "eye_ball_style": effective_ball, "module_gap": module_gap}
         # In scan priority mode, add a clean subtle rounded card backdrop with delicate border
-        if mode == "scan_priority":
+        if mode == "scan_priority" and not transparent_background:
             card = Image.new("RGBA", (total_size, total_size), (0, 0, 0, 0))
             draw = ImageDraw.Draw(card)
             bg_rgb = ImageColor.getrgb(background_color)[:3]
@@ -248,6 +252,7 @@ class UniversalScanOptimizer:
                 fill=(*bg_rgb, 255),
             )
             card.paste(tile.convert("RGBA"), (0, 0), tile.convert("RGBA"))
+            card.info.update(tile.info)
             return card
 
         return tile.convert("RGBA")

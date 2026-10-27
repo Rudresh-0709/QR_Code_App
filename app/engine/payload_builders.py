@@ -13,9 +13,10 @@ Supports RFC-compliant formatting for:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import quote, urlencode
+from app.engine.vcard import escape_vcard_text
 
 
 @dataclass
@@ -32,25 +33,8 @@ class ContactPayload:
 
 def build_url_payload(url: str, utm_source: Optional[str] = None, utm_medium: Optional[str] = None, utm_campaign: Optional[str] = None) -> str:
     """Format and normalize a destination URL with optional UTM parameters."""
-    clean_url = url.strip()
-    if not clean_url:
-        return ""
-    if not (clean_url.startswith("http://") or clean_url.startswith("https://")):
-        clean_url = f"https://{clean_url}"
-
-    params = {}
-    if utm_source:
-        params["utm_source"] = utm_source.strip()
-    if utm_medium:
-        params["utm_medium"] = utm_medium.strip()
-    if utm_campaign:
-        params["utm_campaign"] = utm_campaign.strip()
-
-    if params:
-        delimiter = "&" if "?" in clean_url else "?"
-        clean_url = f"{clean_url}{delimiter}{urlencode(params)}"
-
-    return clean_url
+    from app.engine.content_registry import url_payload
+    return url_payload(url, {"utm_source": utm_source, "utm_medium": utm_medium, "utm_campaign": utm_campaign})
 
 
 def build_wifi_payload(ssid: str, encryption: str = "WPA", password: str = "", hidden: bool = False) -> str:
@@ -58,7 +42,7 @@ def build_wifi_payload(ssid: str, encryption: str = "WPA", password: str = "", h
     
     Format: WIFI:T:<WPA|WEP|nopass>;S:<SSID>;P:<password>;H:<true|false>;;
     """
-    clean_ssid = ssid.strip()
+    clean_ssid = ssid
     enc = encryption.upper().strip()
     if enc not in ("WPA", "WPA2", "WEP", "NOPASS"):
         enc = "WPA" if password else "nopass"
@@ -97,7 +81,7 @@ def build_whatsapp_payload(phone: str, message: str = "") -> str:
         return ""
     base = f"https://wa.me/{clean_digits}"
     if message.strip():
-        encoded_msg = quote(message.strip())
+        encoded_msg = quote(message, safe="")
         return f"{base}?text={encoded_msg}"
     return base
 
@@ -109,9 +93,9 @@ def build_email_payload(email: str, subject: str = "", body: str = "") -> str:
         return ""
     params = {}
     if subject.strip():
-        params["subject"] = subject.strip()
+        params["subject"] = subject
     if body.strip():
-        params["body"] = body.strip()
+        params["body"] = body
 
     if params:
         return f"mailto:{clean_email}?{urlencode(params)}"
@@ -130,12 +114,13 @@ def build_sms_payload(phone: str, message: str = "") -> str:
     if not clean_phone:
         return ""
     if message.strip():
-        return f"smsto:{clean_phone}:{message.strip()}"
+        return f"smsto:{clean_phone}:{message}"
     return f"smsto:{clean_phone}"
 
 
 def build_vcard_payload(contact: ContactPayload) -> str:
     """Format standard vCard 3.0 string."""
+    contact = ContactPayload(**{k: (v if k == "website" else escape_vcard_text(v)) for k, v in vars(contact).items()})
     lines = ["BEGIN:VCARD", "VERSION:3.0"]
     fn = f"{contact.first_name.strip()} {contact.last_name.strip()}".strip()
     if fn:
@@ -157,58 +142,11 @@ def build_vcard_payload(contact: ContactPayload) -> str:
     if contact.address.strip():
         lines.append(f"ADR;TYPE=WORK:;;{contact.address.strip()};;;;")
     lines.append("END:VCARD")
-    return "\r\n".join(lines)
+    from app.engine.content_registry import fold_lines
+    return fold_lines(lines)
 
 
 def format_payload(content_type: str, data: dict) -> str:
-    """Dispatch payload formatting based on content type."""
-    t = content_type.lower().strip()
-    if t == "url":
-        return build_url_payload(
-            data.get("url", ""),
-            data.get("utm_source"),
-            data.get("utm_medium"),
-            data.get("utm_campaign"),
-        )
-    elif t == "wifi":
-        return build_wifi_payload(
-            data.get("ssid", ""),
-            data.get("encryption", "WPA"),
-            data.get("password", ""),
-            data.get("hidden", False),
-        )
-    elif t == "whatsapp":
-        return build_whatsapp_payload(
-            data.get("phone", ""),
-            data.get("message", ""),
-        )
-    elif t == "email":
-        return build_email_payload(
-            data.get("email", ""),
-            data.get("subject", ""),
-            data.get("body", ""),
-        )
-    elif t == "phone":
-        return build_phone_payload(data.get("phone", ""))
-    elif t == "sms":
-        return build_sms_payload(
-            data.get("phone", ""),
-            data.get("message", ""),
-        )
-    elif t == "vcard":
-        contact = ContactPayload(
-            first_name=data.get("first_name", ""),
-            last_name=data.get("last_name", ""),
-            phone=data.get("phone", ""),
-            email=data.get("email", ""),
-            company=data.get("company", ""),
-            job_title=data.get("job_title", ""),
-            website=data.get("website", ""),
-            address=data.get("address", ""),
-        )
-        return build_vcard_payload(contact)
-    elif t == "text":
-        return str(data.get("text", "")).strip()
-    else:
-        # Fallback raw payload
-        return str(data.get("payload", data.get("url", ""))).strip()
+    """Authoritative registry dispatch shared by all structured generation routes."""
+    from app.engine.content_registry import build_content_payload
+    return build_content_payload(content_type, data)

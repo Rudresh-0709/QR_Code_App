@@ -105,7 +105,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
       address: '',
     };
     return (
-      <div className="bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-[#E4E2D9] p-4 sm:p-5 shadow-2xs">
         <VCardForm
           vcardData={vcardData || emptyVCard}
           onChange={onVCardChange}
@@ -117,34 +117,34 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
 
   if (contentType === 'wifi') {
     return (
-      <div className="space-y-3 bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-2xs">
+      <div className="space-y-3 bg-white rounded-2xl border border-[#E4E2D9] p-4 sm:p-5 shadow-2xs">
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Network Name (SSID) *
           </label>
           <div className="relative">
-            <Wifi size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-slate-400" />
+            <Wifi size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-[#9CA3AF]" />
             <input
               type="text"
               placeholder="e.g. Office_Guest_WiFi"
               value={currentWifi.ssid}
               disabled={disabled}
               onChange={(e) => onWiFiChange({ ...currentWifi, ssid: e.target.value })}
-              className="w-full pl-10 pr-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+              className="w-full pl-10 pr-3 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-slate-800 mb-1">
+            <label className="block text-xs font-bold text-[#16211B] mb-1">
               Security / Encryption
             </label>
             <select
               value={currentWifi.encryption}
               disabled={disabled}
               onChange={(e) => onWiFiChange({ ...currentWifi, encryption: e.target.value as 'WPA' | 'WEP' | 'nopass' })}
-              className="w-full px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all cursor-pointer"
+              className="w-full px-3 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-bold text-[#16211B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all cursor-pointer"
             >
               <option value="WPA">WPA / WPA2 / WPA3</option>
               <option value="WEP">WEP</option>
@@ -153,7 +153,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-800 mb-1">
+            <label className="block text-xs font-bold text-[#16211B] mb-1">
               Wi-Fi Password
             </label>
             <input
@@ -162,7 +162,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
               disabled={disabled || currentWifi.encryption === 'nopass'}
               value={currentWifi.password || ''}
               onChange={(e) => onWiFiChange({ ...currentWifi, password: e.target.value })}
-              className="w-full px-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all disabled:opacity-50"
+              className="w-full px-3 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all disabled:opacity-50"
             />
           </div>
         </div>
@@ -174,7 +174,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
             checked={Boolean(currentWifi.hidden)}
             disabled={disabled}
             onChange={(e) => onWiFiChange({ ...currentWifi, hidden: e.target.checked })}
-            className="rounded accent-[#18181b] text-[#18181b] focus:ring-[#fed766]"
+            className="rounded accent-[#1F4D3A] text-[#18181b] focus:ring-[#1F4D3A]"
           />
           <label htmlFor="wifi-hidden" className="text-xs font-semibold text-slate-700 cursor-pointer">
             Hidden Network (SSID is not broadcasted)
@@ -186,27 +186,27 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
 
   if (contentType === 'whatsapp') {
     return (
-      <div className="space-y-3 bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-2xs">
+      <div className="space-y-3 bg-white rounded-2xl border border-[#E4E2D9] p-4 sm:p-5 shadow-2xs">
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Phone Number (with Country Code) *
           </label>
           <div className="relative">
-            <MessageSquare size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-slate-400" />
+            <MessageSquare size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-[#9CA3AF]" />
             <input
               type="tel"
               placeholder="e.g. 15550192834 or 919876543210"
               value={currentWhatsapp.phone}
               disabled={disabled}
               onChange={(e) => onWhatsAppChange({ ...currentWhatsapp, phone: e.target.value })}
-              className="w-full pl-10 pr-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-xs font-mono font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+              className="w-full pl-10 pr-3 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-xs font-mono font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
             />
           </div>
           <p className="text-[11px] text-slate-500 mt-1">Include country code without + or spaces (e.g. 1 for US, 44 for UK)</p>
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Pre-filled Message (Optional)
           </label>
           <textarea
@@ -215,7 +215,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
             value={currentWhatsapp.message || ''}
             disabled={disabled}
             onChange={(e) => onWhatsAppChange({ ...currentWhatsapp, message: e.target.value })}
-            className="w-full px-3.5 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+            className="w-full px-3.5 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
           />
         </div>
       </div>
@@ -224,26 +224,26 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
 
   if (contentType === 'email') {
     return (
-      <div className="space-y-3 bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-2xs">
+      <div className="space-y-3 bg-white rounded-2xl border border-[#E4E2D9] p-4 sm:p-5 shadow-2xs">
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Recipient Email Address *
           </label>
           <div className="relative">
-            <Mail size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-slate-400" />
+            <Mail size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-[#9CA3AF]" />
             <input
               type="email"
               placeholder="support@example.com"
               value={currentEmail.email}
               disabled={disabled}
               onChange={(e) => onEmailChange({ ...currentEmail, email: e.target.value })}
-              className="w-full pl-10 pr-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+              className="w-full pl-10 pr-3 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Subject Line
           </label>
           <input
@@ -252,12 +252,12 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
             value={currentEmail.subject || ''}
             disabled={disabled}
             onChange={(e) => onEmailChange({ ...currentEmail, subject: e.target.value })}
-            className="w-full px-3.5 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+            className="w-full px-3.5 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Body Message
           </label>
           <textarea
@@ -266,7 +266,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
             value={currentEmail.body || ''}
             disabled={disabled}
             onChange={(e) => onEmailChange({ ...currentEmail, body: e.target.value })}
-            className="w-full px-3.5 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+            className="w-full px-3.5 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
           />
         </div>
       </div>
@@ -275,20 +275,20 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
 
   if (contentType === 'phone') {
     return (
-      <div className="space-y-3 bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-2xs">
+      <div className="space-y-3 bg-white rounded-2xl border border-[#E4E2D9] p-4 sm:p-5 shadow-2xs">
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Phone Number *
           </label>
           <div className="relative">
-            <Phone size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-slate-400" />
+            <Phone size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-[#9CA3AF]" />
             <input
               type="tel"
               placeholder="+1 (555) 019-2834"
               value={url.replace(/^tel:/i, '')}
               disabled={disabled}
               onChange={(e) => onUrlChange(`tel:${e.target.value}`)}
-              className="w-full pl-10 pr-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+              className="w-full pl-10 pr-3 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
             />
           </div>
           <p className="text-[11px] text-slate-500 mt-1">Scanning will prompt the user to place a call directly</p>
@@ -299,26 +299,26 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
 
   if (contentType === 'sms') {
     return (
-      <div className="space-y-3 bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-2xs">
+      <div className="space-y-3 bg-white rounded-2xl border border-[#E4E2D9] p-4 sm:p-5 shadow-2xs">
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Phone Number *
           </label>
           <div className="relative">
-            <MessageCircle size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-slate-400" />
+            <MessageCircle size={16} aria-hidden="true" className="absolute left-3.5 top-3 text-[#9CA3AF]" />
             <input
               type="tel"
               placeholder="e.g. +15550192834"
               value={currentSms.phone}
               disabled={disabled}
               onChange={(e) => onSMSChange({ ...currentSms, phone: e.target.value })}
-              className="w-full pl-10 pr-3 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+              className="w-full pl-10 pr-3 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-[#16211B] mb-1">
             Pre-filled SMS Message
           </label>
           <textarea
@@ -327,7 +327,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
             value={currentSms.message || ''}
             disabled={disabled}
             onChange={(e) => onSMSChange({ ...currentSms, message: e.target.value })}
-            className="w-full px-3.5 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+            className="w-full px-3.5 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
           />
         </div>
       </div>
@@ -336,8 +336,8 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
 
   if (contentType === 'text') {
     return (
-      <div className="space-y-3 bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-2xs">
-        <label className="block text-xs font-bold text-slate-800">
+      <div className="space-y-3 bg-white rounded-2xl border border-[#E4E2D9] p-4 sm:p-5 shadow-2xs">
+        <label className="block text-xs font-bold text-[#16211B]">
           Plain Text Payload *
         </label>
         <div className="relative">
@@ -347,7 +347,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
             value={plainText || ''}
             disabled={disabled}
             onChange={(e) => onPlainTextChange(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-xs font-mono font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+            className="w-full px-3.5 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-xs font-mono font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
           />
         </div>
         <p className="text-[11px] text-slate-500">Plain text will be displayed directly when scanned</p>
@@ -357,7 +357,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
 
   // Default: Website / URL (Matching Reference 1 exactly)
   return (
-    <div className="space-y-2 bg-white rounded-2xl border-2 border-slate-200 p-4 sm:p-5 shadow-2xs">
+    <div className="space-y-2 bg-white rounded-2xl border border-[#E4E2D9] p-4 sm:p-5 shadow-2xs">
       <div>
         <label className="block text-xs font-extrabold text-[#18181b] mb-1.5 flex items-center gap-1.5">
           <span>Website URL</span>
@@ -370,7 +370,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
             value={url}
             disabled={disabled}
             onChange={(e) => onUrlChange(e.target.value)}
-            className="w-full px-4 py-2.5 bg-white border-2 border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 font-sans transition-all"
+            className="w-full px-4 py-2.5 bg-white border border-[#E4E2D9] rounded-xl text-sm font-medium text-[#16211B] placeholder-[#9CA3AF] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 font-sans transition-all"
           />
         </div>
         <p className="text-xs text-slate-500 mt-1.5 font-medium">People will land here after scanning.</p>
@@ -406,7 +406,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
                   setUtmSource(e.target.value);
                   handleUtmApply(url, e.target.value, utmMedium, utmCampaign);
                 }}
-                className="w-full px-3 py-2 bg-white border-2 border-slate-200 rounded-xl text-xs font-medium text-[#18181b] focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+                className="w-full px-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs font-medium text-[#18181b] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
               />
             </div>
             <div>
@@ -419,7 +419,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
                   setUtmMedium(e.target.value);
                   handleUtmApply(url, utmSource, e.target.value, utmCampaign);
                 }}
-                className="w-full px-3 py-2 bg-white border-2 border-slate-200 rounded-xl text-xs font-medium text-[#18181b] focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+                className="w-full px-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs font-medium text-[#18181b] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
               />
             </div>
             <div>
@@ -432,7 +432,7 @@ export const PayloadForms: React.FC<PayloadFormsProps> = ({
                   setUtmCampaign(e.target.value);
                   handleUtmApply(url, utmSource, utmMedium, e.target.value);
                 }}
-                className="w-full px-3 py-2 bg-white border-2 border-slate-200 rounded-xl text-xs font-medium text-[#18181b] focus:outline-none focus:border-[#18181b] focus:ring-2 focus:ring-[#deb026]/30 transition-all"
+                className="w-full px-3 py-2 bg-white border border-[#E4E2D9] rounded-xl text-xs font-medium text-[#18181b] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/20 transition-all"
               />
             </div>
           </div>

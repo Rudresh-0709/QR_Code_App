@@ -71,6 +71,7 @@ class UniversalScanReport:
     conditions_tested: list[str]
     successful_conditions: list[str]
     codes: list[dict[str, Any]] = field(default_factory=list)
+    decoder_states: dict[str, str] = field(default_factory=dict)
 
 
 class QRScanValidator:
@@ -78,6 +79,7 @@ class QRScanValidator:
 
     def __init__(self) -> None:
         self._decoders: list[tuple[str, Any]] = []
+        self._states: dict[str, str] = {}
         try:
             from pyzbar.pyzbar import decode, ZBarSymbol
             self._decoders.append(("pyzbar", (decode, ZBarSymbol.QRCODE)))
@@ -98,6 +100,18 @@ class QRScanValidator:
         return [name for name, _ in self._decoders]
 
     def _decode_image(self, name: str, decoder: Any, image: Image.Image) -> str:
+        try:
+            value = self._decode_image_impl(name, decoder, image)
+            state = "passed" if value and value == getattr(self, "_expected", None) else "mismatch" if value else "failed"
+            if self._states.get(name) != "passed":
+                self._states[name] = state
+            return value
+        except Exception:
+            if self._states.get(name) != "passed":
+                self._states[name] = "error"
+            raise
+
+    def _decode_image_impl(self, name: str, decoder: Any, image: Image.Image) -> str:
         # Decoders are dramatically faster when provided single-channel luminance / grayscale
         gray = image if image.mode == "L" else image.convert("L")
         if name == "pyzbar":
@@ -122,7 +136,7 @@ class QRScanValidator:
         """Thoroughly evaluate actual rendered artwork under mobile capture conditions."""
         if not self._decoders:
             return UniversalScanReport(
-                scan_status="not_performed",
+                scan_status="validation_unavailable",
                 whole_image_scannable=False,
                 crop_scannable=False,
                 multiscale_scannable=False,
@@ -133,6 +147,8 @@ class QRScanValidator:
                 successful_conditions=[],
             )
 
+        self._states = {}
+        self._expected = expected_payload
         # Composite artwork on white background for testing optical contrast
         if artwork.mode == "RGBA":
             white_bg = Image.new("RGBA", artwork.size, (255, 255, 255, 255))
@@ -244,6 +260,8 @@ class QRScanValidator:
             scan_status = "verified_full_image"
         elif crop_success:
             scan_status = "verified_crop_only"
+        elif self._states and all(value == "error" for value in self._states.values()):
+            scan_status = "validation_error"
         else:
             scan_status = "unverified"
 
@@ -254,10 +272,11 @@ class QRScanValidator:
             multiscale_scannable=multiscale_scannable,
             blur_resilient=blur_resilient,
             robustness_score=robustness,
-            decoders=self.decoder_names,
+            decoders=list(self._states),
             conditions_tested=conditions_tested,
             successful_conditions=sorted(successful_conditions),
             codes=[{"matched": whole_image_scannable or crop_success}],
+            decoder_states=dict(self._states),
         )
 
     def verify(

@@ -15,6 +15,7 @@ from app.db.models import DynamicQR
 from app.services.analytics_service import get_qr_analytics
 from app.services.redirect_service import cache_slug, invalidate_slug
 from app.engine.payload_builders import format_payload
+from app.engine.content_registry import build_content_payload, REGISTRY, ContentValidationError
 
 router = APIRouter(prefix="/api/dynamic", tags=["Dynamic QR Management"])
 
@@ -52,19 +53,23 @@ def create_dynamic_qr(
     """Create a new dynamic QR code supporting all content types."""
     content_type = (req.content_type or "url").lower().strip()
 
-    if req.destination_url and req.destination_url.strip():
-        clean_dest = req.destination_url.strip()
-    elif req.content_data:
-        clean_dest = format_payload(content_type, req.content_data)
-    else:
-        raise HTTPException(status_code=400, detail="Must provide destination_url or content_data.")
-
-    if not clean_dest:
-        raise HTTPException(status_code=400, detail="Destination payload cannot be empty.")
-
-    if content_type == "url":
-        if not (clean_dest.startswith("http://") or clean_dest.startswith("https://")):
-            clean_dest = f"https://{clean_dest}"
+    try:
+        if req.content_data is not None:
+            clean_dest = build_content_payload(content_type, req.content_data, dynamic=True)
+        elif req.destination_url is not None:
+            entry = REGISTRY.get(content_type)
+            if entry is None or not entry.dynamic:
+                raise ValueError("Content type does not support dynamic records.")
+            if entry.builder == "url":
+                clean_dest = build_content_payload(content_type, {"url": req.destination_url}, dynamic=True)
+            elif content_type == "text":
+                clean_dest = build_content_payload("text", {"text": req.destination_url}, dynamic=True)
+            else:
+                raise ValueError("Structured content_data is required for this dynamic content type.")
+        else:
+            raise ValueError("Must provide destination_url or content_data.")
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc))
 
     # Generate or validate custom slug
     if req.slug and req.slug.strip():
@@ -110,8 +115,6 @@ def create_dynamic_qr(
 
     return qr.to_dict(base_url)
 
-    return qr.to_dict(base_url)
-
 
 @router.get("/list")
 def list_dynamic_qrs(
@@ -150,21 +153,30 @@ def update_dynamic_qr(
     if not qr:
         raise HTTPException(status_code=404, detail="Dynamic QR code not found.")
 
-    if req.content_type is not None:
-        qr.content_type = req.content_type.lower().strip()
-
-    if req.content_data is not None:
-        qr.content_data = json.dumps(req.content_data)
-        if req.destination_url is None:
-            qr.destination_url = format_payload(qr.content_type, req.content_data)
-
-    if req.destination_url is not None:
-        clean_dest = req.destination_url.strip()
-        if not clean_dest:
-            raise HTTPException(status_code=400, detail="destination_url cannot be empty.")
-        if qr.content_type == "url" and not (clean_dest.startswith("http://") or clean_dest.startswith("https://")):
-            clean_dest = f"https://{clean_dest}"
-        qr.destination_url = clean_dest
+    # Validate all destination changes before mutating the ORM object.
+    new_type = (req.content_type or qr.content_type or "url").lower().strip()
+    new_data = req.content_data if req.content_data is not None else (json.loads(qr.content_data) if qr.content_data else None)
+    new_destination = qr.destination_url
+    if req.content_type is not None or req.content_data is not None or req.destination_url is not None:
+        try:
+            entry = REGISTRY.get(new_type)
+            if entry is None or not entry.dynamic:
+                raise ValueError("Content type does not support dynamic records.")
+            if req.destination_url is not None:
+                if entry.builder == "url":
+                    new_data = {"url": req.destination_url}
+                elif new_type == "text":
+                    new_data = {"text": req.destination_url}
+                else:
+                    raise ValueError("Use structured content_data for this content type.")
+            if new_data is None:
+                new_data = {"text" if new_type == "text" else "url": new_destination}
+            new_destination = build_content_payload(new_type, new_data, dynamic=True)
+        except ValueError as exc:
+            raise HTTPException(400, detail=str(exc))
+    qr.content_type = new_type
+    qr.content_data = json.dumps(new_data) if new_data is not None else None
+    qr.destination_url = new_destination
 
     if req.title is not None:
         qr.title = req.title.strip()

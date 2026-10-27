@@ -79,7 +79,8 @@ def test_functional_region_protection():
     # Report must track total vs occluded modules
     assert report["total_data_modules"] > 0
     assert report["occlusion_percent"] > 0
-    assert report["is_within_budget"] in (True, False)
+    assert report["occlusion_is_recovery_budget"] is False
+    assert "max_safe_budget_percent" not in report
 
 
 def test_shape_matched_badge_exclusion_no_square_cavity():

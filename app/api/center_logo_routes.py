@@ -6,6 +6,7 @@ import base64
 import io
 import json
 import time
+import math
 from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
@@ -15,6 +16,7 @@ from pydantic import BaseModel
 from app.engine.center_logo import generate_center_logo_qr
 from app.engine.payload_builders import format_payload
 from app.engine.mask import load_image_from_bytes
+from app.engine.artifacts import remember_artifact
 
 
 router = APIRouter(prefix="/api/center-logo", tags=["Center-Logo QR"])
@@ -49,6 +51,13 @@ async def generate_center_logo_endpoint(
     logo: Optional[UploadFile] = File(None, description="Optional logo image file (PNG, JPG, WEBP, SVG)"),
     center_style: str = Form("badge", description="'badge' (circular halo) or 'watermark_dots' (micro-dots & concentric eyes)"),
     body_style: str = Form("square", description="Module style: square, rounded, dots, soft_dots, diamond, classy, classy_rounded, connected, vertical_bars, horizontal_bars"),
+    body_rounding: float = Form(0.28),
+    color_mode: str = Form("custom"),
+    original_color_saturation: float = Form(1.0),
+    original_color_brightness: float = Form(1.0),
+    original_color_contrast: float = Form(1.0),
+    original_color_smoothing: float = Form(0.0),
+    smoothing: bool = Form(True),
     eye_frame_style: str = Form("square", description="Eye frame: square, rounded, circle, concentric_circle, soft_square, octagon"),
     eye_ball_style: str = Form("square", description="Eye ball: square, rounded, circle, diamond, hexagon"),
     module_scale: float = Form(1.0, description="Module scaling: 0.20 to 1.0 (default 1.0; ~0.50-0.65 for micro-dots)"),
@@ -79,15 +88,36 @@ async def generate_center_logo_endpoint(
     output_resolution: int = Form(1000, description="Canvas resolution in pixels"),
     error_correction: str = Form("H", description="Error correction: H (recommended), Q, M, or L"),
     verify_scannability: Optional[str] = Form("true", description="Perform multi-decoder scan verification"),
+    validation_level: str = Form("full", description="none, quick or full"),
     format: Optional[str] = Query(None, description="'json' for base64 JSON payload, 'svg' for vector SVG, otherwise PNG image"),
 ):
     """Generate a center-logo QR code with brand styling, custom eyes, and CTA banner."""
     start_time = time.perf_counter()
+    if format not in (None, "png", "json", "svg", "jpeg", "webp", "pdf"):
+        raise HTTPException(400, "Unsupported export format.")
+    if validation_level not in ("none", "quick", "full"):
+        raise HTTPException(400, "Unsupported validation level.")
+    for value in (module_scale, logo_size_ratio, logo_padding_modules, gradient_angle, body_rounding,
+                  original_color_saturation, original_color_brightness, original_color_contrast, original_color_smoothing):
+        if not math.isfinite(value):
+            raise HTTPException(400, "Render settings must be finite numbers.")
+    requested_route_settings = {"module_scale": module_scale, "logo_size_ratio": logo_size_ratio,
+        "logo_padding_modules": logo_padding_modules, "output_resolution": output_resolution,
+        "error_correction": error_correction, "center_style": center_style, "logo_shape": logo_shape,
+        "fit_mode": fit_mode, "logo_border_width_px": logo_border_width_px,
+        "qr_version": qr_version, "body_style": body_style, "body_rounding": body_rounding,
+        "color_mode": color_mode, "foreground_color": foreground_color, "background_color": background_color,
+        "eye_frame_color": eye_frame_color, "eye_ball_color": eye_ball_color,
+        "gradient_enabled": gradient_enabled, "gradient_type": gradient_type, "gradient_angle": gradient_angle,
+        "transparent_background": transparent_background, "cta_frame_style": cta_frame_style,
+        "cta_text": cta_text}
 
     should_verify = True
     if verify_scannability is not None:
         val = str(verify_scannability).lower().strip()
         should_verify = val in ("true", "1", "yes")
+
+    should_verify = should_verify and validation_level != "none"
 
     # 1. Resolve and validate final payload string
     resolved_payload = ""
@@ -98,7 +128,7 @@ async def generate_center_logo_endpoint(
         except Exception as e:
             raise HTTPException(status_code=400, detail=f"Invalid payload_json: {str(e)}")
     elif payload and payload.strip():
-        resolved_payload = payload.strip()
+        resolved_payload = payload
 
     if not resolved_payload or not resolved_payload.strip():
         raise HTTPException(
@@ -108,13 +138,13 @@ async def generate_center_logo_endpoint(
 
     # 2. Validate input parameters
     if center_style not in ("badge", "watermark_dots"):
-        center_style = "badge"
+        raise HTTPException(400, "Unsupported center_style.")
     if error_correction.upper() not in ("H", "Q", "M", "L"):
-        error_correction = "H"
+        raise HTTPException(400, "Unsupported error_correction.")
     if logo_shape not in ("circle", "rounded_rect", "square", "raw"):
-        logo_shape = "circle"
+        raise HTTPException(400, "Unsupported logo_shape.")
     if fit_mode not in ("contain", "crop"):
-        fit_mode = "contain"
+        raise HTTPException(400, "Unsupported fit_mode.")
 
     module_scale = max(0.20, min(1.0, float(module_scale)))
     logo_size_ratio = max(0.10, min(0.40, float(logo_size_ratio)))
@@ -134,7 +164,23 @@ async def generate_center_logo_endpoint(
         try:
             parsed_stops = json.loads(gradient_stops_json)
         except Exception:
-            parsed_stops = None
+            raise HTTPException(400, "Invalid gradient_stops_json.")
+
+    from PIL import ImageColor
+    try:
+        for color in (foreground_color, background_color, eye_frame_color, eye_ball_color,
+                      logo_border_color, gradient_start, gradient_end, cta_text_color, cta_frame_bg_color):
+            if color: ImageColor.getrgb(color)
+        if parsed_stops is not None:
+            if not isinstance(parsed_stops, list) or not 2 <= len(parsed_stops) <= 16:
+                raise ValueError("Provide 2-16 gradient stops.")
+            for stop in parsed_stops:
+                if not 0 <= float(stop["offset"]) <= 1: raise ValueError("Gradient offset outside range.")
+                ImageColor.getrgb(stop["color"])
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(400, f"Invalid color or gradient: {exc}")
+    if gradient_type not in ("linear", "radial", "horizontal", "vertical", "diagonal"):
+        raise HTTPException(400, "Unsupported gradient_type.")
 
     # 3. Process uploaded logo if provided
     logo_img = None
@@ -160,6 +206,12 @@ async def generate_center_logo_endpoint(
             error_correction=error_correction,
             center_style=center_style,
             body_style=body_style,
+            body_rounding=body_rounding,
+            color_mode=color_mode,
+            original_color_saturation=original_color_saturation,
+            original_color_brightness=original_color_brightness,
+            original_color_contrast=original_color_contrast,
+            original_color_smoothing=original_color_smoothing,
             eye_frame_style=eye_frame_style,
             eye_ball_style=eye_ball_style,
             module_scale=module_scale,
@@ -188,24 +240,37 @@ async def generate_center_logo_endpoint(
             output_resolution=output_resolution,
             transparent_background=transparent_background,
             verify_scannability=should_verify,
+            test_robustness=validation_level == "full",
         )
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"QR generation failed: {str(e)}")
 
+    for key, value in requested_route_settings.items():
+        report["applied_settings"].setdefault(key, value)
+    report["requested_settings"].update(requested_route_settings)
+    report["applied_settings"].update({"output_resolution": list(qr_image.size), "fit_mode": fit_mode,
+                                     "logo_border_width_px": logo_border_width_px})
+    for key, requested in requested_route_settings.items():
+        applied = report["applied_settings"].get(key)
+        if applied is not None and applied != requested:
+            report["reported_adjustments"].append(f"{key}: requested {requested}, applied {applied}.")
+    report["requested_settings"].update({"smoothing": smoothing, "original_color_saturation": original_color_saturation,
+        "original_color_brightness": original_color_brightness, "original_color_contrast": original_color_contrast,
+        "original_color_smoothing": original_color_smoothing})
+    report["applied_settings"].update({"smoothing": False, "original_color_saturation": original_color_saturation if color_mode == "original_image" else None,
+        "original_color_brightness": original_color_brightness if color_mode == "original_image" else None, "original_color_contrast": original_color_contrast if color_mode == "original_image" else None,
+        "original_color_smoothing": original_color_smoothing if color_mode == "original_image" else None})
+    if smoothing:
+        report["reported_adjustments"].append("Center/classic raster rendering uses native pixel shapes; the smoothing switch applies to silhouette rendering. SVG geometry remains scalable.")
+    artifact_info = remember_artifact(qr_image, report.get("svg_data"), resolved_payload, report)
+    if format in ("jpeg", "webp", "pdf", "svg"):
+        from app.api.studio_routes import export, ExportRequest
+        return export(ExportRequest(**{k: v for k, v in artifact_info.items() if k != "artifact_expires_in"}, format=format))
+
     # 6. Output SVG, PNG or JSON
     gen_time_ms = round((time.perf_counter() - start_time) * 1000, 1)
-
-    if format == "svg":
-        svg_code = report.get("svg_data")
-        if not svg_code:
-            raise HTTPException(status_code=500, detail="SVG generation unavailable for this configuration.")
-        return Response(
-            content=svg_code.encode("utf-8"),
-            media_type="image/svg+xml",
-            headers={"Content-Disposition": 'attachment; filename="qr-logo-art.svg"'},
-        )
 
     buf = io.BytesIO()
     qr_image.save(buf, format="PNG")
@@ -216,6 +281,7 @@ async def generate_center_logo_endpoint(
         return JSONResponse(
             content={
                 "success": True,
+                **artifact_info,
                 "image_base64": f"data:image/png;base64,{b64}",
                 "debug_image_base64": f"data:image/png;base64,{b64}",
                 "svg_data": report.get("svg_data"),

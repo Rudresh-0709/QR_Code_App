@@ -607,7 +607,7 @@ export const QRCodeLogoSettings: React.FC<QRCodeLogoSettingsProps> = ({
                         <span className="text-[10px] text-[#18181b] font-extrabold px-2 py-0.5 rounded-full border border-[#18181b] bg-white">Fastest Decode</span>
                       </div>
                       <p className="text-[11px] text-slate-700 leading-relaxed font-medium">
-                        Guaranteed quiet-zone clearance, high optical contrast, and clean binarizer separation for instant smartphone camera scanning.
+                        Reserves quiet-zone clearance and prioritizes contrast. Test the finished code on your target phones.
                       </p>
                     </button>
 

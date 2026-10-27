@@ -15,7 +15,7 @@ Implements two distinct visual treatments matching the brand reference:
    - Silhouette preservation & negative space integration: data dots show through transparent openings
    - Independent artwork scale and dot diameter controls
    - Configurable validated QR version/density for short payloads without modifying content
-   - Reed-Solomon budget accounting and bounded auto-tuning
+   - Diagnostic occlusion reporting and bounded auto-tuning
    - Genuine vector SVG generation
 """
 
@@ -27,9 +27,10 @@ import math
 from typing import Optional, Tuple, List, Dict, Any
 import numpy as np
 import segno
-from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps, ImageEnhance
 
 from app.engine.cta_frame import render_cta_frame
+from app.engine.vector_canvas import VectorDraw, compose_svg, raster_element
 from app.engine.qr_matrix import get_reserved_pattern_mask
 from app.engine.verify import verify_qr_image, VerificationResult
 
@@ -214,6 +215,7 @@ def _draw_body_module(
     style: str,
     color: Tuple[int, int, int],
     module_scale: float = 1.0,
+    rounding: float = 0.28,
     has_top: bool = False,
     has_bottom: bool = False,
     has_left: bool = False,
@@ -233,7 +235,7 @@ def _draw_body_module(
     if style in ("dots", "micro_dots") or (module_scale < 0.90 and style == "dots"):
         draw.ellipse(box, fill=color)
     elif style == "rounded":
-        r = max(1, round(scaled_px * 0.28))
+        r = max(0, round(scaled_px * rounding))
         draw.rounded_rectangle(box, radius=r, fill=color)
     elif style == "soft_dots":
         r = max(1, round(scaled_px * 0.44))
@@ -279,7 +281,11 @@ def _draw_body_module(
             draw.rectangle((x0, by0, bx0, by1), fill=color)
         if has_right:
             draw.rectangle((bx1, by0, x0 + module_px - 1, by1), fill=color)
-    elif style in ("organic", "mosaic"):
+    elif style == "mosaic":
+        midx, midy = (bx0 + bx1) / 2, (by0 + by1) / 2
+        draw.rectangle((bx0, by0, midx, midy), fill=color)
+        draw.rectangle((midx + 1, midy + 1, bx1, by1), fill=color)
+    elif style == "organic":
         r = max(1, round(scaled_px * 0.35))
         draw.rounded_rectangle(box, radius=r, fill=color)
     else:  # square default
@@ -354,237 +360,6 @@ def _compute_module_color(
     )
 
 
-def generate_center_logo_svg(
-    matrix: np.ndarray,
-    reserved_mask: np.ndarray,
-    excluded_mask: np.ndarray,
-    symbol_modules: int,
-    module_px: int,
-    quiet_zone: int,
-    body_style: str,
-    module_scale: float,
-    fg_rgb: Tuple[int, int, int],
-    bg_rgb: Tuple[int, int, int],
-    frame_rgb: Tuple[int, int, int],
-    ball_rgb: Tuple[int, int, int],
-    eye_frame_style: str,
-    eye_ball_style: str,
-    is_concentric_bullseye: bool,
-    logo_rgba: Optional[Image.Image] = None,
-    is_watermark: bool = False,
-    logo_size_ratio: float = 0.22,
-    badge_shape: str = "circle",
-    badge_box: Optional[Tuple[int, int, int, int]] = None,
-    logo_border_color: Optional[str] = None,
-    logo_border_width_px: int = 0,
-    cta_text: Optional[str] = None,
-    cta_frame_style: str = "none",
-    cta_text_color: str = "#FFFFFF",
-    cta_frame_bg_color: str = "#000000",
-    transparent_bg: bool = False,
-) -> str:
-    """Generate genuine, scalable vector SVG for the QR code and embedded logo."""
-    total_modules = symbol_modules + 2 * quiet_zone
-    base_dim = total_modules * module_px
-    canvas_w = base_dim
-    canvas_h = base_dim
-
-    extra_bottom = 0
-    if cta_frame_style == "bottom_badge" and cta_text:
-        extra_bottom = max(60, int(base_dim * 0.16))
-        canvas_h += extra_bottom
-
-    svg_parts: List[str] = []
-    svg_parts.append(
-        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-        f'viewBox="0 0 {canvas_w} {canvas_h}" width="{canvas_w}" height="{canvas_h}">'
-    )
-
-    # Canvas Background
-    bg_hex = _rgb_to_hex(bg_rgb)
-    if not transparent_bg:
-        svg_parts.append(f'<rect width="{canvas_w}" height="{canvas_h}" fill="{bg_hex}"/>')
-
-    # Finder Eyes (3 locations)
-    eye_coords = [
-        (quiet_zone, quiet_zone),
-        (quiet_zone, quiet_zone + symbol_modules - 7),
-        (quiet_zone + symbol_modules - 7, quiet_zone),
-    ]
-    frame_hex = _rgb_to_hex(frame_rgb)
-    ball_hex = _rgb_to_hex(ball_rgb)
-
-    for er, ec in eye_coords:
-        ex = ec * module_px
-        ey = er * module_px
-        ew = 7 * module_px
-        if is_concentric_bullseye or eye_frame_style in ("concentric_circle", "bullseye", "thick_circular"):
-            # Target concentric rings
-            cx = ex + ew / 2.0
-            cy = ey + ew / 2.0
-            r_out = ew / 2.0
-            r_mid = 5 * module_px / 2.0
-            r_in = 3 * module_px / 2.0
-            svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_out:.1f}" fill="{frame_hex}"/>')
-            svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_mid:.1f}" fill="{bg_hex}"/>')
-            svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_in:.1f}" fill="{ball_hex}"/>')
-        elif eye_frame_style in ("dots", "dot_matrix"):
-            dot_r = max(1.0, (module_px * 0.88) / 2.0)
-            for dr in range(7):
-                for dc in range(7):
-                    if dr == 0 or dr == 6 or dc == 0 or dc == 6:
-                        mcx = ex + (dc + 0.5) * module_px
-                        mcy = ey + (dr + 0.5) * module_px
-                        svg_parts.append(f'<circle cx="{mcx:.1f}" cy="{mcy:.1f}" r="{dot_r:.1f}" fill="{frame_hex}"/>')
-            if eye_ball_style in ("dots", "dot_matrix"):
-                for dr in range(3):
-                    for dc in range(3):
-                        mcx = ex + (2 + dc + 0.5) * module_px
-                        mcy = ey + (2 + dr + 0.5) * module_px
-                        svg_parts.append(f'<circle cx="{mcx:.1f}" cy="{mcy:.1f}" r="{dot_r:.1f}" fill="{ball_hex}"/>')
-            elif eye_ball_style == "circle":
-                cx = ex + ew / 2.0
-                cy = ey + ew / 2.0
-                r_in = 3 * module_px / 2.0
-                svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_in:.1f}" fill="{ball_hex}"/>')
-            else:
-                bx = ex + 2 * module_px
-                by = ey + 2 * module_px
-                bw = 3 * module_px
-                svg_parts.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bw}" fill="{ball_hex}"/>')
-        elif eye_frame_style == "circle":
-            cx = ex + ew / 2.0
-            cy = ey + ew / 2.0
-            r_out = ew / 2.0
-            r_mid = 5 * module_px / 2.0
-            r_in = 3 * module_px / 2.0
-            svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_out:.1f}" fill="{frame_hex}"/>')
-            svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_mid:.1f}" fill="{bg_hex}"/>')
-            if eye_ball_style == "square":
-                bx = ex + 2 * module_px
-                by = ey + 2 * module_px
-                bw = 3 * module_px
-                svg_parts.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bw}" fill="{ball_hex}"/>')
-            else:
-                svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r_in:.1f}" fill="{ball_hex}"/>')
-        else:  # square default (Starbucks reference)
-            svg_parts.append(f'<rect x="{ex}" y="{ey}" width="{ew}" height="{ew}" fill="{frame_hex}"/>')
-            svg_parts.append(f'<rect x="{ex + module_px}" y="{ey + module_px}" width="{5 * module_px}" height="{5 * module_px}" fill="{bg_hex}"/>')
-            bx = ex + 2 * module_px
-            by = ey + 2 * module_px
-            bw = 3 * module_px
-            if eye_ball_style == "circle":
-                cx = bx + bw / 2.0
-                cy = by + bw / 2.0
-                svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{bw / 2.0:.1f}" fill="{ball_hex}"/>')
-            else:
-                svg_parts.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bw}" fill="{ball_hex}"/>')
-
-    # Body Data Modules
-    fg_hex = _rgb_to_hex(fg_rgb)
-    for r in range(symbol_modules):
-        for c in range(symbol_modules):
-            # Skip finders
-            if (r < 8 and c < 8) or (r < 8 and c >= symbol_modules - 8) or (r >= symbol_modules - 8 and c < 8):
-                continue
-            # Skip excluded dead zone
-            if excluded_mask[r, c]:
-                continue
-            # Skip light modules
-            if not matrix[r, c]:
-                continue
-
-            mx = (quiet_zone + c) * module_px
-            my = (quiet_zone + r) * module_px
-            scaled_px = max(2.0, module_px * module_scale)
-            inset = (module_px - scaled_px) / 2.0
-            bx = mx + inset
-            by = my + inset
-
-            cur_fg_hex = fg_hex
-            if is_watermark and logo_rgba is not None:
-                cx_px = mx + module_px / 2.0
-                cy_px = my + module_px / 2.0
-                lw, lh = logo_rgba.size
-                lx = (canvas_w - lw) / 2.0
-                ly = (base_dim - lh) / 2.0
-                rx = int(cx_px - lx)
-                ry = int(cy_px - ly)
-                if 0 <= rx < lw and 0 <= ry < lh:
-                    lp = logo_rgba.getpixel((rx, ry))
-                    if len(lp) >= 4 and lp[3] > 40:
-                        lum = 0.299 * lp[0] + 0.587 * lp[1] + 0.114 * lp[2]
-                        if lum > 140:
-                            f = 140.0 / lum
-                            cur_fg_hex = _rgb_to_hex((int(lp[0] * f), int(lp[1] * f), int(lp[2] * f)))
-                        else:
-                            cur_fg_hex = _rgb_to_hex((lp[0], lp[1], lp[2]))
-
-            if body_style in ("dots", "micro_dots"):
-                cx = mx + module_px / 2.0
-                cy = my + module_px / 2.0
-                rad = scaled_px / 2.0
-                svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad:.1f}" fill="{cur_fg_hex}"/>')
-            elif body_style == "rounded":
-                rad = max(1.0, scaled_px * 0.28)
-                svg_parts.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{scaled_px:.1f}" height="{scaled_px:.1f}" rx="{rad:.1f}" fill="{cur_fg_hex}"/>')
-            else:
-                svg_parts.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{scaled_px:.1f}" height="{scaled_px:.1f}" fill="{cur_fg_hex}"/>')
-
-    # Badge & Center Logo
-    if badge_box is not None:
-        bx0, by0, bx1, by1 = badge_box
-        bw = bx1 - bx0
-        bh = by1 - by0
-        if badge_shape == "circle":
-            cx = (bx0 + bx1) / 2.0
-            cy = (by0 + by1) / 2.0
-            rad = min(bw, bh) / 2.0
-            svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad:.1f}" fill="{bg_hex}"/>')
-            if logo_border_color and logo_border_width_px > 0:
-                svg_parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{rad:.1f}" fill="none" stroke="{logo_border_color}" stroke-width="{logo_border_width_px}"/>')
-        elif badge_shape == "rounded_rect":
-            r_badge = max(4.0, bw * 0.22)
-            svg_parts.append(f'<rect x="{bx0}" y="{by0}" width="{bw}" height="{bh}" rx="{r_badge:.1f}" fill="{bg_hex}"/>')
-            if logo_border_color and logo_border_width_px > 0:
-                svg_parts.append(f'<rect x="{bx0}" y="{by0}" width="{bw}" height="{bh}" rx="{r_badge:.1f}" fill="none" stroke="{logo_border_color}" stroke-width="{logo_border_width_px}"/>')
-        elif badge_shape == "square":
-            svg_parts.append(f'<rect x="{bx0}" y="{by0}" width="{bw}" height="{bh}" fill="{bg_hex}"/>')
-            if logo_border_color and logo_border_width_px > 0:
-                svg_parts.append(f'<rect x="{bx0}" y="{by0}" width="{bw}" height="{bh}" fill="none" stroke="{logo_border_color}" stroke-width="{logo_border_width_px}"/>')
-
-    if logo_rgba is not None and (not is_watermark or (logo_size_ratio <= 0.35 and badge_shape != "raw")):
-        buf = io.BytesIO()
-        logo_rgba.save(buf, format="PNG")
-        b64_logo = base64.b64encode(buf.getvalue()).decode("ascii")
-        lw, lh = logo_rgba.size
-        lx = (canvas_w - lw) / 2.0
-        ly = (base_dim - lh) / 2.0
-        svg_parts.append(
-            f'<image xlink:href="data:image/png;base64,{b64_logo}" x="{lx:.1f}" y="{ly:.1f}" width="{lw}" height="{lh}" preserveAspectRatio="xMidYMid meet"/>'
-        )
-
-    # CTA Frame Banner in SVG
-    if cta_frame_style == "bottom_badge" and cta_text:
-        badge_h = extra_bottom - 20
-        badge_w = min(canvas_w - 40, max(int(canvas_w * 0.65), 240))
-        bx = (canvas_w - badge_w) / 2.0
-        by = base_dim + 10
-        bradius = badge_h / 2.0
-        f_hex = cta_frame_bg_color or "#000000"
-        t_hex = cta_text_color or "#FFFFFF"
-        font_size = max(14, int(badge_h * 0.44))
-        svg_parts.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{badge_w}" height="{badge_h}" rx="{bradius:.1f}" fill="{f_hex}"/>')
-        svg_parts.append(
-            f'<text x="{canvas_w / 2.0:.1f}" y="{by + badge_h / 2.0 + font_size * 0.35:.1f}" '
-            f'fill="{t_hex}" font-family="Arial, Helvetica, sans-serif" font-weight="bold" '
-            f'font-size="{font_size}" text-anchor="middle">{cta_text.upper()}</text>'
-        )
-
-    svg_parts.append("</svg>")
-    return "\n".join(svg_parts)
-
-
 def generate_center_logo_qr(
     payload: str,
     logo_image: Optional[Image.Image] = None,
@@ -592,6 +367,12 @@ def generate_center_logo_qr(
     error_correction: str = "H",
     center_style: str = "badge",  # 'badge' (Starbucks) or 'watermark_dots' (Google)
     body_style: Optional[str] = None,
+    body_rounding: float = 0.28,
+    color_mode: str = "custom",
+    original_color_saturation: float = 1.0,
+    original_color_brightness: float = 1.0,
+    original_color_contrast: float = 1.0,
+    original_color_smoothing: float = 0.0,
     eye_frame_style: Optional[str] = None,
     eye_ball_style: Optional[str] = None,
     module_scale: Optional[float] = None,
@@ -620,12 +401,13 @@ def generate_center_logo_qr(
     output_resolution: int = 1000,
     transparent_background: bool = False,
     verify_scannability: bool = True,
+    test_robustness: bool = True,
 ) -> Tuple[Image.Image, Dict[str, Any]]:
     """Generate a validated, scannable QR code matching Starbucks or Google references."""
     if not payload or not str(payload).strip():
         raise ValueError("Payload cannot be empty.")
 
-    clean_payload = str(payload).strip()
+    clean_payload = str(payload)
     ecl = error_correction.upper() if error_correction and error_correction.upper() in ("H", "Q", "M", "L") else "H"
 
     # Resolve treatment defaults when caller leaves parameter unspecified (None)
@@ -658,6 +440,8 @@ def generate_center_logo_qr(
     requested_settings = {
         "center_style": center_style,
         "body_style": body_style,
+        "body_rounding": body_rounding,
+        "color_mode": color_mode,
         "module_scale": module_scale,
         "eye_frame_style": eye_frame_style,
         "eye_ball_style": eye_ball_style,
@@ -668,17 +452,54 @@ def generate_center_logo_qr(
         "qr_version": qr_version,
     }
     reported_adjustments: List[str] = []
+    frame_aliases = {"rounded_octagon": "octagon", "dotted_square": "dots", "smooth_organic": "rounded",
+                     "decorative_geometric": "octagon", "thick_circular": "concentric_circle"}
+    ball_aliases = {"soft_circle": "rounded", "organic": "circle", "rounded_diamond": "diamond"}
+    eye_frame_style = frame_aliases.get(eye_frame_style, eye_frame_style)
+    eye_ball_style = ball_aliases.get(eye_ball_style, eye_ball_style)
+    for key, value in (("eye_frame_style", eye_frame_style), ("eye_ball_style", eye_ball_style)):
+        if requested_settings[key] != value:
+            reported_adjustments.append(f"{key}: requested {requested_settings[key]}, applied {value}.")
+    if body_style not in {"square", "rounded", "dots", "soft_dots", "diamond", "classy", "classy_rounded", "connected", "vertical_bars", "horizontal_bars", "organic", "mosaic"}:
+        raise ValueError("Unsupported body style.")
+    if eye_frame_style not in {"square", "rounded", "circle", "concentric_circle", "bullseye", "thick_circular", "soft_square", "octagon", "dots", "dot_matrix"}:
+        raise ValueError("Unsupported eye frame style.")
+    if eye_ball_style not in {"square", "rounded", "circle", "diamond", "hexagon", "dots", "dot_matrix"}:
+        raise ValueError("Unsupported eye ball style.")
+    if cta_frame_style not in {"none", "bottom_badge", "top_ribbon", "minimal_box", "phone_frame"}:
+        raise ValueError("Unsupported CTA frame style.")
 
-    # Maximum recovery budget per ISO/IEC 18004
-    ec_budgets = {"H": 0.30, "Q": 0.25, "M": 0.15, "L": 0.07}
-    max_safe_budget = ec_budgets.get(ecl, 0.30)
+    if not 0 <= body_rounding <= 0.5:
+        raise ValueError("body_rounding must be between 0 and 0.5.")
+    if color_mode == "original_image" and logo_image is None:
+        raise ValueError("Original-image color sampling requires a logo image.")
+    if color_mode not in ("custom", "original_image"):
+        raise ValueError("Unsupported color mode.")
+
+    # Image-area occlusion is diagnostic only, not a Reed-Solomon codeword budget.
 
     # Resolve style defaults without clobbering explicit user settings
     is_watermark = center_style == "watermark_dots"
-    is_concentric_bullseye = is_watermark or eye_frame_style in ("concentric_circle", "bullseye", "thick_circular")
+    is_concentric_bullseye = eye_frame_style in ("concentric_circle", "bullseye", "thick_circular")
 
     # Target resolution
-    target_canvas_px = max(600, output_resolution)
+    target_canvas_px = max(300, output_resolution)
+
+    sampling_logo = None
+    if logo_image is not None and color_mode == "original_image":
+        sampling_logo = logo_image.convert("RGBA")
+        alpha = sampling_logo.getchannel("A")
+        for enhancer, value in ((ImageEnhance.Color, original_color_saturation),
+                                (ImageEnhance.Brightness, original_color_brightness),
+                                (ImageEnhance.Contrast, original_color_contrast)):
+            if not math.isfinite(value) or not 0 <= value <= 3:
+                raise ValueError("Original color adjustment must be between 0 and 3.")
+            sampling_logo = enhancer(sampling_logo).enhance(value)
+        if not math.isfinite(original_color_smoothing) or not 0 <= original_color_smoothing <= 10:
+            raise ValueError("Original color smoothing must be between 0 and 10.")
+        if original_color_smoothing:
+            sampling_logo = sampling_logo.filter(ImageFilter.GaussianBlur(original_color_smoothing))
+        sampling_logo.putalpha(alpha)
 
     # Candidate evaluation loop for bounded auto-adjustments
     best_candidate_img: Optional[Image.Image] = None
@@ -688,7 +509,7 @@ def generate_center_logo_qr(
     attempts = [
         {"scale": module_scale, "size_ratio": logo_size_ratio, "pad": logo_padding_modules, "v_boost": 0},
     ]
-    if verify_scannability:
+    if verify_scannability and test_robustness:
         # Adjustment attempt 1: Boost dot diameter if too sparse
         if is_watermark and module_scale < 0.52:
             attempts.append({"scale": 0.58, "size_ratio": logo_size_ratio, "pad": logo_padding_modules, "v_boost": 0})
@@ -708,6 +529,7 @@ def generate_center_logo_qr(
             "v_boost": 2,
         })
 
+    base_version = None
     for attempt_idx, attempt in enumerate(attempts):
         cur_scale = attempt["scale"]
         cur_ratio = attempt["size_ratio"]
@@ -715,15 +537,19 @@ def generate_center_logo_qr(
         v_boost = attempt["v_boost"]
 
         # Make QR matrix
-        chosen_version = (qr_version + v_boost) if qr_version else (None if v_boost == 0 else v_boost)
+        chosen_version = (qr_version + v_boost) if qr_version else (None if v_boost == 0 or base_version is None else min(40, base_version + v_boost))
         try:
             qr = segno.make(clean_payload, error=ecl.lower(), version=chosen_version, boost_error=False, micro=False)
-        except Exception:
-            qr = segno.make(clean_payload, error=ecl.lower(), boost_error=False, micro=False)
+        except segno.DataOverflowError as exc:
+            if attempt_idx == 0:
+                raise ValueError(f"Payload exceeds requested QR capacity: {exc}") from exc
+            continue
 
         matrix = np.asarray([[bool(cell) for cell in row] for row in qr.matrix], dtype=bool)
         symbol_modules = int(matrix.shape[0])
         actual_version = int(qr.version)
+        if base_version is None:
+            base_version = actual_version
 
         # Get ISO/IEC 18004 reserved functional pattern mask
         reserved_mask = get_reserved_pattern_mask(actual_version)
@@ -741,7 +567,9 @@ def generate_center_logo_qr(
         # Base image
         bg_alpha = 0 if transparent_background else 255
         base_img = Image.new("RGBA", (canvas_w, canvas_h), (*bg_rgb, bg_alpha))
-        draw = ImageDraw.Draw(base_img)
+        draw = VectorDraw(base_img)
+        if not transparent_background:
+            draw.rectangle((0, 0, canvas_w - 1, canvas_h - 1), fill=bg_rgb)
 
         # 1. Render Finder Patterns (3 corners)
         eye_positions = [
@@ -895,13 +723,11 @@ def generate_center_logo_qr(
                 )
 
                 # In watermark_dots mode with a logo, sample the module color from the logo image
-                if is_watermark and has_logo and prepared_logo is not None:
-                    cx_px = (QUIET_ZONE_MODULES + c + 0.5) * module_px
-                    cy_px = (QUIET_ZONE_MODULES + r + 0.5) * module_px
-                    rel_x = int(cx_px - (center_px_x - prepared_logo.width // 2))
-                    rel_y = int(cy_px - (center_px_y - prepared_logo.height // 2))
-                    if 0 <= rel_x < prepared_logo.width and 0 <= rel_y < prepared_logo.height:
-                        logo_px = prepared_logo.getpixel((rel_x, rel_y))
+                if color_mode == "original_image" and has_logo and prepared_logo is not None:
+                    rel_x = min(sampling_logo.width - 1, int((c + 0.5) * sampling_logo.width / symbol_modules))
+                    rel_y = min(sampling_logo.height - 1, int((r + 0.5) * sampling_logo.height / symbol_modules))
+                    if sampling_logo is not None:
+                        logo_px = sampling_logo.getpixel((rel_x, rel_y))
                         if len(logo_px) >= 4 and logo_px[3] > 40:
                             lum = 0.299 * logo_px[0] + 0.587 * logo_px[1] + 0.114 * logo_px[2]
                             if lum > 140:
@@ -926,18 +752,35 @@ def generate_center_logo_qr(
                     style=body_style,
                     color=mod_color,
                     module_scale=cur_scale,
+                    rounding=body_rounding,
                     has_top=has_t,
                     has_bottom=has_b,
                     has_left=has_l,
                     has_right=has_r,
                 )
 
-        # 4. Composite Badge Background & User Logo
+        # 4. Restore functional modules (timing, alignment, format, version) & Quiet Zone
+        # Finder styling stays explicit; timing, separators, alignment, format and version do not.
+        for r in range(symbol_modules):
+            for c in range(symbol_modules):
+                in_eye = ((r < 7 and c < 7) or (r < 7 and c >= symbol_modules - 7)
+                          or (r >= symbol_modules - 7 and c < 7))
+                if reserved_mask[r, c] and not in_eye:
+                    x, y = (c + 4) * module_px, (r + 4) * module_px
+                    draw.rectangle((x, y, x + module_px - 1, y + module_px - 1),
+                                   fill=fg_rgb if matrix[r, c] else bg_rgb)
+        # The external four-module quiet zone is opaque even on a transparent canvas.
+        q = 4 * module_px
+        for box in [(0, 0, canvas_w-1, q-1), (0, canvas_h-q, canvas_w-1, canvas_h-1),
+                    (0, q, q-1, canvas_h-q-1), (canvas_w-q, q, canvas_w-1, canvas_h-q-1)]:
+            draw.rectangle(box, fill=bg_rgb)
+
+        # 5. Composite Badge Background & User Logo (Layers on top of QR grid and functional modules)
         if has_logo and prepared_logo is not None:
             lw, lh = prepared_logo.size
             if badge_box is not None and not is_watermark and logo_shape != "raw":
                 # Draw white halo / quiet margin badge
-                badge_draw = ImageDraw.Draw(base_img)
+                badge_draw = draw
                 bx0, by0, bx1, by1 = badge_box
                 b_width = max(1, logo_border_width_px)
                 b_color = _hex_to_rgb(logo_border_color) if logo_border_color else None
@@ -957,10 +800,11 @@ def generate_center_logo_qr(
                         badge_draw.rectangle(badge_box, outline=b_color, width=b_width)
 
             # Paste logo centered
-            if not is_watermark or (logo_size_ratio <= 0.35 and logo_shape != "raw"):
+            if not is_watermark or (cur_ratio <= 0.35 and logo_shape != "raw"):
                 lx = center_px_x - lw // 2
                 ly = center_px_y - lh // 2
-                base_img.paste(prepared_logo, (lx, ly), prepared_logo)
+                base_img.alpha_composite(prepared_logo, (lx, ly))
+                draw.parts.append(raster_element(prepared_logo, lx, ly))
 
         # 5. Composite CTA Frame if requested
         final_output = base_img
@@ -978,7 +822,7 @@ def generate_center_logo_qr(
         # 6. Verification
         if verify_scannability:
             try:
-                ver = verify_qr_image(final_output, clean_payload, test_robustness=True)
+                ver = verify_qr_image(final_output, clean_payload, test_robustness=test_robustness)
             except Exception as e:
                 ver = VerificationResult(
                     scannable=False,
@@ -1006,6 +850,8 @@ def generate_center_logo_qr(
         applied_settings = {
             "center_style": center_style,
             "body_style": body_style,
+            "body_rounding": body_rounding,
+            "color_mode": color_mode,
             "module_scale": cur_scale,
             "eye_frame_style": eye_frame_style,
             "eye_ball_style": eye_ball_style,
@@ -1017,11 +863,11 @@ def generate_center_logo_qr(
         }
 
         # Track adjustments made compared to requested
-        candidate_adjustments: List[str] = []
+        candidate_adjustments: List[str] = list(reported_adjustments)
         if cur_scale != module_scale:
             candidate_adjustments.append(f"Adjusted module scale from {module_scale:.2f} to {cur_scale:.2f} for optical resolution.")
         if cur_ratio != logo_size_ratio:
-            candidate_adjustments.append(f"Reduced logo ratio from {int(logo_size_ratio * 100)}% to {int(cur_ratio * 100)}% to satisfy Reed-Solomon budget.")
+            candidate_adjustments.append(f"Reduced logo ratio from {int(logo_size_ratio * 100)}% to {int(cur_ratio * 100)}% during bounded software scan tuning.")
         if cur_pad != logo_padding_modules:
             candidate_adjustments.append(f"Adjusted halo margin from {logo_padding_modules} to {cur_pad} modules.")
         if v_boost > 0:
@@ -1038,6 +884,8 @@ def generate_center_logo_qr(
             "render_style": center_style,
             "center_style": center_style,
             "body_style": body_style,
+            "body_rounding": body_rounding,
+            "color_mode": color_mode,
             "eye_frame_style": eye_frame_style,
             "eye_ball_style": eye_ball_style,
             "module_scale": cur_scale,
@@ -1055,8 +903,7 @@ def generate_center_logo_qr(
             "occluded_data_modules": occluded_data_modules,
             "total_data_modules": total_data_modules,
             "occlusion_percent": occlusion_percent,
-            "max_safe_budget_percent": int(max_safe_budget * 100),
-            "is_within_budget": occlusion_ratio <= max_safe_budget,
+            "occlusion_is_recovery_budget": False,
             "scannable": ver.scannable,
             "scan_status": ver.status,
             "decoders_tested": ver.decoders_tested,
@@ -1071,73 +918,47 @@ def generate_center_logo_qr(
             "requested_settings": requested_settings,
             "applied_settings": applied_settings,
             "reported_adjustments": candidate_adjustments,
-            "limitations": [],
+            "limitations": ["Software checks do not guarantee physical-phone scanning.",
+                            "Occluded image area is not a Reed-Solomon recovery budget."],
             "functional_regions": [],
             "shape_analysis": {},
         }
 
-        # Keep candidate
-        if best_candidate_img is None or (ver.scannable and not (best_ver and best_ver.scannable)):
-            best_candidate_img = final_output
-            best_candidate_report = candidate_report
-            best_ver = ver
-
-        # If scannable and reliable, accept immediately
-        if ver.scannable and (ver.status == "software_checks_passed" or not verify_scannability):
+        # Capture vector geometry and framing for THIS candidate before selection.
+        frame_layer = None
+        offset = (0, 0)
+        if final_output is not base_img:
+            pad = max(30, int(module_px * 2.5))
+            banner = max(50, int(canvas_h * 0.14))
+            if cta_frame_style == "top_ribbon":
+                offset = (pad, pad + banner + 15)
+            elif cta_frame_style == "minimal_box":
+                margin = max(24, int(pad * 0.8))
+                offset = (margin, margin)
+            elif cta_frame_style == "phone_frame":
+                bezel = max(36, pad)
+                offset = (bezel, bezel // 2 + max(24, int(bezel * 0.6)) + 20)
+            else:
+                offset = (pad, pad)
+            frame_layer = final_output.copy()
+            x, y = offset
+            frame_layer.paste((0, 0, 0, 0), (x, y, x + canvas_w, y + canvas_h))
+        candidate_report["svg_data"] = compose_svg(draw.parts, final_output.width,
+                                                   final_output.height, frame_layer, offset)
+        candidate_report["embedded_raster_artwork"] = bool(has_logo or frame_layer is not None)
+        candidate_report["validation"] = ver.to_dict()
+        score = (ver.scannable, ver.robustness_score)
+        best_score = (best_ver.scannable, best_ver.robustness_score) if best_ver else (-1, -1)
+        if best_candidate_img is None or score > best_score:
+            best_candidate_img, best_candidate_report, best_ver = final_output, candidate_report, ver
+        if ver.scannable and ver.status == "software_checks_passed":
             break
 
-    final_img = best_candidate_img if best_candidate_img is not None else base_img
-    report = best_candidate_report if best_candidate_report is not None else {}
-
-    # If verification ultimately failed, record clear reasons and actionable tips
-    if verify_scannability and not report.get("scannable", False):
-        report["scan_status"] = "scan_checks_failed"
-        lims = report.get("limitations", [])
-        lims.append(
-            f"Automated scan checks failed across decoders ({', '.join(report.get('decoders_tested', []))})."
-        )
-        if report.get("occlusion_percent", 0) > report.get("max_safe_budget_percent", 30):
-            lims.append(
-                f"Logo occludes {report.get('occlusion_percent')}% of data codewords, exceeding Level {ecl} "
-                f"maximum recovery budget ({report.get('max_safe_budget_percent')}%). Reduce logo size ratio or halo padding."
-            )
-        if cur_scale < 0.50:
-            lims.append("Dot diameter may be too small for optical binarizers. Increase module scale to >= 0.55.")
-        report["limitations"] = lims
-
-    # Generate genuine vector SVG
-    try:
-        svg_code = generate_center_logo_svg(
-            matrix=matrix,
-            reserved_mask=reserved_mask,
-            excluded_mask=excluded_mask,
-            symbol_modules=symbol_modules,
-            module_px=module_px,
-            quiet_zone=QUIET_ZONE_MODULES,
-            body_style=body_style,
-            module_scale=report.get("applied_settings", {}).get("module_scale", module_scale),
-            fg_rgb=fg_rgb,
-            bg_rgb=bg_rgb,
-            frame_rgb=frame_rgb,
-            ball_rgb=ball_rgb,
-            eye_frame_style=eye_frame_style,
-            eye_ball_style=eye_ball_style,
-            is_concentric_bullseye=is_concentric_bullseye,
-            logo_rgba=prepared_logo,
-            is_watermark=is_watermark,
-            logo_size_ratio=logo_size_ratio,
-            badge_shape=logo_shape,
-            badge_box=badge_box,
-            logo_border_color=logo_border_color,
-            logo_border_width_px=logo_border_width_px,
-            cta_text=cta_text if cta_frame_style != "none" else None,
-            cta_frame_style=cta_frame_style,
-            cta_text_color=cta_text_color,
-            cta_frame_bg_color=cta_frame_bg_color,
-            transparent_bg=transparent_background,
-        )
-        report["svg_data"] = svg_code
-    except Exception as svg_err:
-        report["svg_error"] = str(svg_err)
+    final_img = best_candidate_img
+    report = best_candidate_report
+    if final_img is None or report is None:
+        raise ValueError("No QR candidate could be rendered.")
+    if verify_scannability and not report["scannable"]:
+        report["limitations"].append("Automated checks did not confirm the intended payload.")
 
     return final_img, report

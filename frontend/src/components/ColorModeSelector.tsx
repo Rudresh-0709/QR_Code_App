@@ -1,6 +1,7 @@
 import React from 'react';
 import { ColorMode, CustomColorType, GradientStop, GradientType } from '../types/qrLogo';
 import { ColorWheelPicker } from './ColorWheelPicker';
+import { HexColorInput } from './HexColorInput';
 import { GradientEditor } from './GradientEditor';
 import { Palette, Image as ImageIcon, Sliders, ShieldCheck, RefreshCw } from 'lucide-react';
 
@@ -244,94 +245,55 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
             />
           )}
 
-          {/* Independent Eye Colors Section */}
-          <div className="p-4 bg-white rounded-2xl border-2 border-[#18181b] shadow-[2px_2px_0px_#18181b] space-y-3 mt-3">
+          {/* Unified Eye Color Section (Single bar, no presets, sets both frame & ball) */}
+          <div className="p-4 bg-white rounded-2xl border border-[#E4E2D9] shadow-xs space-y-3 mt-3">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-black text-[#18181b] uppercase tracking-wider">
-                Independent Eye Colors
+              <label className="text-[11px] font-bold text-[#6B7468] uppercase tracking-wider">
+                Eye Color (Corners)
               </label>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] text-slate-600 font-semibold">Outer Frame & Inner Ball</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onEyeFrameColorChange?.('');
-                    onEyeBallColorChange?.('');
-                  }}
-                  className="text-xs text-[#18181b] hover:text-[#deb026] font-bold underline underline-offset-2 ml-1 cursor-pointer"
-                  title="Clear overrides to link eyes to the module palette"
-                >
-                  Link to Palette
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onEyeFrameColorChange?.('');
+                  onEyeBallColorChange?.('');
+                }}
+                className="text-xs text-[#1F4D3A] hover:underline font-semibold cursor-pointer"
+                title="Clear override to match module foreground"
+              >
+                Link to Palette
+              </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">Eye Frame Color</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    value={eyeFrameColor || solidColor || '#000000'}
-                    onChange={(e) => onEyeFrameColorChange?.(e.target.value)}
-                    className="w-8 h-8 rounded-lg cursor-pointer border-2 border-[#18181b] p-0.5 bg-white shadow-2xs shrink-0"
-                  />
-                  <input
-                    type="text"
-                    value={eyeFrameColor || ''}
-                    placeholder="Matches modules"
-                    onChange={(e) => onEyeFrameColorChange?.(e.target.value || '')}
-                    className="w-full px-2.5 py-1.5 bg-white border-2 border-[#18181b] rounded-lg text-xs text-[#18181b] font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#fed766]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">Eye Ball Color</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    value={eyeBallColor || eyeFrameColor || solidColor || '#000000'}
-                    onChange={(e) => onEyeBallColorChange?.(e.target.value)}
-                    className="w-8 h-8 rounded-lg cursor-pointer border-2 border-[#18181b] p-0.5 bg-white shadow-2xs shrink-0"
-                  />
-                  <input
-                    type="text"
-                    value={eyeBallColor || ''}
-                    placeholder="Matches frame"
-                    onChange={(e) => onEyeBallColorChange?.(e.target.value || '')}
-                    className="w-full px-2.5 py-1.5 bg-white border-2 border-[#18181b] rounded-lg text-xs text-[#18181b] font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-[#fed766]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Curated Eye Palettes */}
             <div>
-              <p className="text-[11px] font-bold text-slate-700 mb-1.5">Curated Eye Palettes:</p>
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  { label: 'Emerald Green', frame: '#007244', ball: '#007244' },
-                  { label: 'Crimson Red', frame: '#DA291C', ball: '#DA291C' },
-                  { label: 'Sage Forest', frame: '#3C784B', ball: '#3C784B' },
-                  { label: 'Royal Indigo & Amber', frame: '#4D148C', ball: '#FF6600' },
-                  { label: 'Navy & Coral', frame: '#0B2F64', ball: '#C8102E' },
-                  { label: 'Burgundy & Gold', frame: '#8B0021', ball: '#FFD100' },
-                ].map((bp) => (
-                  <button
-                    key={bp.label}
-                    type="button"
-                    onClick={() => {
-                      onEyeFrameColorChange?.(bp.frame);
-                      onEyeBallColorChange?.(bp.ball);
+              <label className="block text-xs font-semibold text-[#16211B] mb-1.5">
+                Corner Eyes Color
+              </label>
+              <div className="flex items-center gap-2 p-1.5 bg-[#FAFAF8] border border-[#E4E2D9] rounded-xl shadow-2xs">
+                <label className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0 cursor-pointer border border-[#E4E2D9] shadow-2xs">
+                  <input
+                    type="color"
+                    value={eyeFrameColor || eyeBallColor || solidColor || '#1F3D25'}
+                    onChange={(e) => {
+                      onEyeFrameColorChange?.(e.target.value);
+                      onEyeBallColorChange?.(e.target.value);
                     }}
-                    className="flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 bg-white hover:bg-[#fed766] text-[#18181b] rounded-lg border border-[#18181b] shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <span className="w-2.5 h-2.5 rounded-full border border-[#18181b]" style={{ backgroundColor: bp.frame }} />
-                    <span className="w-2.5 h-2.5 rounded-full border border-[#18181b]" style={{ backgroundColor: bp.ball }} />
-                    <span>{bp.label}</span>
-                  </button>
-                ))}
+                    className="absolute -top-4 -left-4 w-16 h-16 cursor-pointer"
+                  />
+                  <span
+                    className="absolute inset-0 rounded-lg pointer-events-none"
+                    style={{ backgroundColor: eyeFrameColor || eyeBallColor || solidColor || '#1F3D25' }}
+                  />
+                </label>
+                <HexColorInput
+                  aria-label="Corner eyes hex color"
+                  value={eyeFrameColor || eyeBallColor || ''}
+                  placeholder="Matches modules"
+                  onColorChange={(val) => {
+                    onEyeFrameColorChange?.(val);
+                    onEyeBallColorChange?.(val);
+                  }}
+                  className="w-full bg-transparent text-xs text-[#16211B] font-mono font-medium uppercase focus:outline-none"
+                />
               </div>
             </div>
           </div>

@@ -19,6 +19,7 @@ interface Props {
   onLogoFileSelect: (file: File | null) => void;
   onLoadSampleLogo: () => void;
   onSubmit: () => void;
+  needsDynamicSave?: boolean;
   onResetAll?: () => void;
   isGenerating: boolean;
   error: string | null;
@@ -35,6 +36,7 @@ export const QRCodeLogoForm: React.FC<Props> = ({
   onLogoFileSelect,
   onLoadSampleLogo,
   onSubmit,
+  needsDynamicSave,
   onResetAll,
   isGenerating,
   error,
@@ -116,7 +118,7 @@ export const QRCodeLogoForm: React.FC<Props> = ({
               </>
             ) : (
               <>
-                <span>Generate QR code</span>
+                <span>{needsDynamicSave ? 'Save dynamic link' : 'Generate QR code'}</span>
                 <ArrowRight size={18} />
               </>
             )}

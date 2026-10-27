@@ -11,9 +11,10 @@ export function getRawContentPayload(config: QRLogoConfig): string {
     const enc = config.wifiData.encryption || 'WPA';
     const pwd = enc !== 'nopass' ? (config.wifiData.password || '') : '';
     const h = config.wifiData.hidden ? 'true' : 'false';
-    const ssid = config.wifiData.ssid?.trim() || '';
+    const escape = (value: string) => value.replace(/[\\;,:"]/g, '\\$&');
+    const ssid = config.wifiData.ssid || '';
     if (ssid) {
-      return `WIFI:T:${enc};S:${ssid};P:${pwd};H:${h};;`;
+      return `WIFI:T:${enc};S:${escape(ssid)};P:${escape(pwd)};H:${h};;`;
     }
     return '';
   } else if (type === 'whatsapp' && config.whatsappData) {
@@ -52,14 +53,19 @@ export function getRawContentPayload(config: QRLogoConfig): string {
   return config.payload?.trim() || '';
 }
 
-export function getContentDataForSync(config: QRLogoConfig): any {
-  const type = config.contentType || 'url';
-  if (type === 'vcard') return config.vcardData || {};
-  if (type === 'wifi') return config.wifiData || {};
-  if (type === 'whatsapp') return config.whatsappData || {};
-  if (type === 'email') return config.emailData || {};
-  if (type === 'sms') return config.smsData || {};
+export function getContentDataForSync(config: QRLogoConfig): import("../types/content").ContentData {
+  const type = config.contentType || (config.payloadMode === 'vcard' ? 'vcard' : 'url');
+  if (config.contentData) return config.contentData;
+  if (type === 'vcard' || type === 'mecard') {
+    const c = config.vcardData;
+    return c ? { first_name: c.firstName, last_name: c.lastName, phone: c.phone, email: c.email, company: c.company, job_title: c.jobTitle, website: c.website, address: c.address } : {};
+  }
+  if (type === 'wifi') return { ...config.wifiData };
+  if (type === 'whatsapp') return { ...config.whatsappData };
+  if (type === 'email') return { ...config.emailData };
+  if (type === 'sms') return { ...config.smsData };
   if (type === 'text') return { text: config.plainText || '' };
+  if (type === 'phone') return { phone: (config.payload || '').replace(/^tel:/, '') };
   return { url: config.payload || '' };
 }
 
