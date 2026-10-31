@@ -6,7 +6,12 @@ import {
   ChevronUp,
   ChevronDown,
   Sparkles,
+  Smartphone,
+  LayoutGrid,
 } from 'lucide-react';
+import { CardSpotlight } from '../common/CardSpotlight';
+import { DeviceMockup } from '../common/DeviceMockup';
+import { BorderBeam } from '../common/BorderBeam';
 import type {
   QRLogoConfig,
   QRLogoGenerationResult,
@@ -73,6 +78,7 @@ export const PersistentPreview: React.FC<PersistentPreviewProps> = ({
 }) => {
   const [isMobileExpanded, setIsMobileExpanded] = useState(false);
   const [isFormatDropdownOpen, setIsFormatDropdownOpen] = useState(false);
+  const [previewMode, setPreviewMode] = useState<'canvas' | 'device'>('canvas');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const currentFormat = config.downloadFormat || 'png';
@@ -129,13 +135,45 @@ export const PersistentPreview: React.FC<PersistentPreviewProps> = ({
           DESKTOP PREVIEW CARD CONTENT (lg:flex)
          ========================================================================= */}
       <div className="hidden lg:flex flex-col h-full justify-between space-y-5">
-        {/* Card Header: "QR preview" & "● Live" */}
-        <div className="flex items-center justify-between">
-          <h3 className="text-xl font-bold tracking-tight text-[#16211B]">
-            QR preview
-          </h3>
+        {/* Card Header: "QR preview", View Switcher Pill, & "● Live" */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <h3 className="text-xl font-bold tracking-tight text-[#16211B]">
+              QR preview
+            </h3>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4EA] text-[#065F46] text-xs font-semibold">
+            {/* View Switcher: Canvas 3D Spotlight vs Mobile Phone Frame */}
+            <div className="flex items-center bg-[#EAE8DE]/70 p-0.5 rounded-xl border border-[#E4E2D9]">
+              <button
+                type="button"
+                onClick={() => setPreviewMode('canvas')}
+                className={`px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  previewMode === 'canvas'
+                    ? 'bg-white text-[#16211B] shadow-2xs'
+                    : 'text-[#6B7468] hover:text-[#16211B]'
+                }`}
+                title="Canvas 3D Spotlight View"
+              >
+                <LayoutGrid size={13} />
+                <span className="hidden xl:inline text-[11px]">Canvas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewMode('device')}
+                className={`px-2 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  previewMode === 'device'
+                    ? 'bg-white text-[#16211B] shadow-2xs'
+                    : 'text-[#6B7468] hover:text-[#16211B]'
+                }`}
+                title="Mobile Phone Frame View"
+              >
+                <Smartphone size={13} />
+                <span className="hidden xl:inline text-[11px]">Phone</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6F4EA] text-[#065F46] text-xs font-semibold shrink-0">
             <span
               className={`w-2 h-2 rounded-full ${
                 isGenerating ? 'bg-amber-500 animate-ping' : 'bg-[#10B981]'
@@ -145,57 +183,84 @@ export const PersistentPreview: React.FC<PersistentPreviewProps> = ({
           </div>
         </div>
 
-        {/* Artwork Canvas Container */}
-        <div className="relative aspect-square w-full rounded-2xl border border-[#EFEFEA] bg-[#FAFAF8] shadow-2xs flex items-center justify-center overflow-hidden p-6">
-          {/* Subtle checkerboard pattern for transparent art - only when transparent background is on */}
-          {Boolean(config.transparentBackground) && (
-            <div
-              className="absolute inset-0 opacity-[0.03] pointer-events-none"
-              style={{
-                backgroundImage:
-                  'linear-gradient(45deg, #000 25%, transparent 25%), linear-gradient(-45deg, #000 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #000 75%), linear-gradient(-45deg, transparent 75%, #000 75%)',
-                backgroundSize: '16px 16px',
-                backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
-              }}
-            />
-          )}
-
-          {isQrRendered ? (
-            <div className="relative w-full h-full flex items-center justify-center">
+        {previewMode === 'device' ? (
+          <DeviceMockup badgeTitle={config.ctaFrameConfig?.ctaText || "Scan with Camera"} className="w-full">
+            {isQrRendered ? (
               <img
                 src={result!.image_base64}
                 alt="Generated QR Logo Code Preview"
-                className={`max-w-full max-h-full object-contain transition-opacity duration-200 select-none ${
+                className={`max-w-[210px] max-h-[210px] object-contain transition-opacity duration-200 select-none ${
                   isGenerating ? 'opacity-40 filter blur-xs' : 'opacity-100'
                 }`}
               />
+            ) : (
+              <div className="flex flex-col items-center justify-center text-center p-4 space-y-2">
+                <Sparkles size={24} className="text-[#6B7468]" />
+                <p className="text-xs text-[#6B7468]">Configure to view on device</p>
+              </div>
+            )}
+          </DeviceMockup>
+        ) : (
+          /* Artwork Canvas Container with CardSpotlight 3D perspective */
+          <CardSpotlight
+            spotlightColor="rgba(31, 77, 58, 0.12)"
+            enableTilt={true}
+            className="relative aspect-square w-full rounded-2xl border border-[#EFEFEA] bg-[#FAFAF8] shadow-2xs flex items-center justify-center overflow-hidden p-6"
+          >
+            {isGenerating && (
+              <BorderBeam size={220} duration={6} colorFrom="#1F4D3A" colorTo="#10B981" />
+            )}
 
-              {/* Real-time updating overlay: subtle spinner */}
-              {isGenerating && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/40 backdrop-blur-2xs rounded-xl">
-                  <Loader2 size={28} className="animate-spin text-[#1F4D3A] mb-1.5" />
-                  <span className="text-xs font-bold text-[#16211B] bg-white/90 px-2.5 py-1 rounded-md shadow-xs">
-                    Rendering...
-                  </span>
-                </div>
-              )}
-            </div>
-          ) : hasContent || isGenerating ? (
-            <div className="flex flex-col items-center justify-center text-center p-6 space-y-2">
-              <Loader2 size={32} className="animate-spin text-[#1F4D3A]" />
-              <p className="text-xs font-semibold text-[#16211B]">
-                Generating high-precision QR code...
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center text-center p-6 space-y-2">
-              <Sparkles size={28} className="text-[#6B7468]" />
-              <p className="text-xs font-semibold text-[#16211B]">
-                Configure settings to view preview
-              </p>
-            </div>
-          )}
-        </div>
+            {/* Subtle checkerboard pattern for transparent art - only when transparent background is on */}
+            {Boolean(config.transparentBackground) && (
+              <div
+                className="absolute inset-0 opacity-[0.03] pointer-events-none"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(45deg, #000 25%, transparent 25%), linear-gradient(-45deg, #000 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #000 75%), linear-gradient(-45deg, transparent 75%, #000 75%)',
+                  backgroundSize: '16px 16px',
+                  backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0px',
+                }}
+              />
+            )}
+
+            {isQrRendered ? (
+              <div className="relative w-full h-full flex items-center justify-center">
+                <img
+                  src={result!.image_base64}
+                  alt="Generated QR Logo Code Preview"
+                  className={`max-w-full max-h-full object-contain transition-opacity duration-200 select-none ${
+                    isGenerating ? 'opacity-40 filter blur-xs' : 'opacity-100'
+                  }`}
+                />
+
+                {/* Real-time updating overlay: subtle spinner */}
+                {isGenerating && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/40 backdrop-blur-2xs rounded-xl">
+                    <Loader2 size={28} className="animate-spin text-[#1F4D3A] mb-1.5" />
+                    <span className="text-xs font-bold text-[#16211B] bg-white/90 px-2.5 py-1 rounded-md shadow-xs">
+                      Rendering...
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : hasContent || isGenerating ? (
+              <div className="flex flex-col items-center justify-center text-center p-6 space-y-2">
+                <Loader2 size={32} className="animate-spin text-[#1F4D3A]" />
+                <p className="text-xs font-semibold text-[#16211B]">
+                  Generating high-precision QR code...
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center text-center p-6 space-y-2">
+                <Sparkles size={28} className="text-[#6B7468]" />
+                <p className="text-xs font-semibold text-[#16211B]">
+                  Configure settings to view preview
+                </p>
+              </div>
+            )}
+          </CardSpotlight>
+        )}
 
         {/* Scannability Indicator - Shown ONLY when QR is rendered */}
         {isQrRendered && (

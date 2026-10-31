@@ -57,6 +57,16 @@ export default {
         primary: '#16211B',
         secondary: '#6B7468',
       },
+      keyframes: {
+        'border-beam': {
+          '100%': {
+            'offset-distance': '100%',
+          },
+        },
+      },
+      animation: {
+        'border-beam': 'border-beam var(--duration, 8s) infinite linear var(--delay, 0s)',
+      },
     },
   },
   plugins: [],

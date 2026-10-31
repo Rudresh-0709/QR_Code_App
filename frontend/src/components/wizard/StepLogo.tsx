@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { QRLogoConfig, MaskPreviewResponse } from '../../types/qrLogo';
 import { DEFAULT_CONFIG } from '../../hooks/useGenerateQRCodeLogo';
+import { ImageCompareSlider } from '../common/ImageCompareSlider';
 
 interface StepLogoProps {
   config: QRLogoConfig;
@@ -367,12 +368,38 @@ export const StepLogo: React.FC<StepLogoProps> = ({
                     )}
                   </div>
 
-                  {/* Mask Preview Output */}
+                  {/* Mask Preview Output: Interactive Before/After Split Comparison Slider */}
                   {maskPreview && (
-                    <div className="mt-2 p-3 bg-white border border-[#E4E2D9] rounded-xl flex items-center justify-between gap-3 shadow-2xs">
-                      <div className="flex items-center gap-3">
+                    <div className="mt-3 p-3.5 bg-white border border-[#E4E2D9] rounded-2xl shadow-xs space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-[#1F4D3A] animate-pulse" />
+                          <span className="text-xs font-bold text-[#16211B]">
+                            Interactive Cutout Comparison
+                          </span>
+                        </div>
+                        {onClearMaskPreview && (
+                          <button
+                            type="button"
+                            onClick={onClearMaskPreview}
+                            className="text-xs text-[#6B7468] hover:text-rose-600 underline cursor-pointer"
+                          >
+                            Dismiss
+                          </button>
+                        )}
+                      </div>
+
+                      {logoPreviewUrl ? (
+                        <ImageCompareSlider
+                          originalImage={logoPreviewUrl}
+                          processedImage={maskPreview.cleaned_image_base64}
+                          originalLabel="Original Logo"
+                          processedLabel="Silhouette Mask"
+                          className="h-52 sm:h-60"
+                        />
+                      ) : (
                         <div
-                          className="w-14 h-14 rounded-lg border border-[#E4E2D9] p-1 flex items-center justify-center shrink-0"
+                          className="w-full h-44 rounded-xl border border-[#E4E2D9] p-2 flex items-center justify-center"
                           style={{
                             backgroundImage:
                               'linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)',
@@ -383,28 +410,17 @@ export const StepLogo: React.FC<StepLogoProps> = ({
                           <img
                             src={maskPreview.cleaned_image_base64}
                             alt="Cleaned silhouette mask"
-                            className="w-full h-full object-contain"
+                            className="h-full object-contain"
                           />
                         </div>
-                        <div className="text-xs">
-                          <span className="font-bold text-[#1F4D3A] flex items-center gap-1">
-                            <Check size={13} /> Clean Mask Extracted
-                          </span>
-                          <p className="text-[11px] text-[#6B7468] mt-0.5">
-                            Coverage: <strong>{maskPreview.coverage_percent}%</strong> · Background: {maskPreview.detected_bg_color}
-                          </p>
-                        </div>
-                      </div>
-
-                      {onClearMaskPreview && (
-                        <button
-                          type="button"
-                          onClick={onClearMaskPreview}
-                          className="text-xs text-[#6B7468] hover:text-rose-600 underline cursor-pointer"
-                        >
-                          Dismiss
-                        </button>
                       )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E4E2D9]/70 text-xs text-[#6B7468]">
+                        <span className="flex items-center gap-1 text-[#1F4D3A] font-semibold">
+                          <Check size={13} /> Silhouette Coverage: <strong>{maskPreview.coverage_percent}%</strong>
+                        </span>
+                        <span>Auto-detected: <code className="bg-[#F5F4EF] px-1.5 py-0.5 rounded font-mono text-[11px] text-[#16211B]">{maskPreview.detected_bg_color}</code></span>
+                      </div>
                     </div>
                   )}
 
