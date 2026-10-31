@@ -139,10 +139,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       <div
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`pointer-events-auto relative rounded-full border-2 border-[#EBE8DF] bg-[#FAF9F5]/95 backdrop-blur-md text-[#16211B] shadow-xs hover:border-[#1F4D3A]/30 flex items-center justify-between transition-all duration-200 ease-out select-none ${
+        className={`pointer-events-auto relative rounded-full border border-[#DFDCD3] bg-[#EBE8DF] text-[#16211B] shadow-xs hover:border-[#1F4D3A]/30 flex items-center justify-between transition-all duration-200 ease-out select-none ${
           isExpanded
-            ? 'w-full max-w-[1040px] px-5 sm:px-7 py-3 sm:py-3.5 min-h-[58px]'
-            : 'w-auto max-w-[290px] px-3.5 py-2.5 min-h-[48px]'
+            ? 'w-full max-w-[1040px] p-1.5 sm:p-2'
+            : 'w-auto max-w-[310px] p-1.5'
         }`}
       >
         {/* Left: Brand Logo + Smoothly Unfurling Title */}
@@ -171,13 +171,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             {/* Brand Title: Expands smoothly on hover */}
             <div
               className={`flex items-center gap-2 overflow-hidden transition-all duration-200 ease-out ${
-                isExpanded ? 'max-w-[170px] opacity-100 ml-2.5' : 'max-w-0 opacity-0 pointer-events-none'
+                isExpanded ? 'max-w-[170px] opacity-100 ml-2' : 'max-w-0 opacity-0 pointer-events-none'
               }`}
             >
               <span className="font-extrabold text-base tracking-tight text-[#16211B] font-display whitespace-nowrap">
                 QRStudio
               </span>
-              <span className="hidden sm:inline-flex text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 bg-[#EBE8DF] text-[#1F4D3A] border border-[#DFDCD3] rounded-full whitespace-nowrap">
+              <span className="hidden sm:inline-flex text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 bg-[#DFDCD3] text-[#1F4D3A] border border-[#1F4D3A]/15 rounded-full whitespace-nowrap">
                 SaaS
               </span>
             </div>
@@ -200,10 +200,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   className={`flex items-center rounded-full transition-colors duration-75 cursor-pointer select-none ${
                     isActive
                       ? 'bg-[#1F4D3A] text-white shadow-xs font-semibold'
-                      : 'text-[#4B5563] hover:text-[#16211B] hover:bg-[#EBE8DF]/70'
+                      : 'text-[#4B5563] hover:text-[#16211B] hover:bg-[#DFDCD3]/60'
                   } ${
                     isExpanded
-                      ? 'px-3.5 py-2 text-xs sm:text-sm'
+                      ? 'py-1.5 sm:py-2 px-3.5 sm:px-4 text-xs sm:text-sm'
                       : 'w-8 h-8 sm:w-9 sm:h-9 justify-center'
                   }`}
                   title={item.label}
@@ -238,7 +238,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             /* Collapsed Right: Compact System Status Dot + User Avatar (if logged in) */
             <div className="flex items-center gap-1.5 pl-0.5">
               <div
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBE8DF] border border-[#DFDCD3] text-[#1F4D3A] text-[11px] font-medium"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DFDCD3]/80 text-[#1F4D3A] text-[11px] font-medium"
                 title={`System: ${backendOnline === true ? 'Online' : backendOnline === false ? 'Offline' : 'Connecting'}`}
               >
                 <span
@@ -254,7 +254,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
               {isAuthenticated && user && (
                 <div
-                  className="w-7 h-7 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-[11px] uppercase shadow-xs shrink-0"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-[11px] uppercase shadow-xs shrink-0"
                   title={user.full_name || user.email}
                 >
                   {user.full_name ? user.full_name.charAt(0) : user.email.charAt(0)}
@@ -266,7 +266,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <div className="flex items-center gap-2.5 animate-in fade-in duration-100">
               {/* Live Status Pill */}
               <div
-                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBE8DF] text-[#1F4D3A] text-xs font-medium border border-[#DFDCD3] shadow-2xs"
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#DFDCD3]/70 text-[#1F4D3A] text-xs font-medium border border-[#DFDCD3] shadow-2xs"
                 role="status"
               >
                 <span
@@ -372,18 +372,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => onNavigate('login')}
-                    className="px-3.5 py-2 text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] hover:bg-[#EBE8DF]/70 rounded-full transition-colors duration-75 cursor-pointer whitespace-nowrap"
+                    className="py-1.5 sm:py-2 px-3 sm:px-3.5 text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] hover:bg-[#DFDCD3]/60 rounded-full transition-colors duration-75 cursor-pointer whitespace-nowrap"
                   >
                     Log In
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('register')}
-                    className="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs transition-colors duration-75 cursor-pointer flex items-center active:scale-95 whitespace-nowrap"
+                    className="py-1.5 sm:py-2 px-3.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs transition-colors duration-75 cursor-pointer flex items-center active:scale-95 whitespace-nowrap"
                   >
                     <span>Start Free</span>
                   </button>
