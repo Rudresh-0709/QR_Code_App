@@ -317,19 +317,17 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
               {/* Feature / Trust Pill */}
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E6EFE8] text-[#1F4D3A] text-xs font-bold tracking-wider uppercase mb-3.5 border border-[#1F4D3A]/15 shadow-2xs">
                 <Sparkles size={13} className="text-[#1F4D3A]" />
-                <span>Next-Gen Branded QR Studio</span>
-                <span className="w-1 h-1 rounded-full bg-[#1F4D3A]/30" />
-                <span className="normal-case font-semibold text-[11px] text-[#1F4D3A]/80">100% Optical Pass Guarantee</span>
+                <span>AI Logo Silhouette Fitting • Dynamic Scan Analytics</span>
               </div>
 
               {/* Big Hero Headline */}
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#16211B] leading-[1.08] font-display">
-                Generate QR codes that <span className="text-[#1F4D3A] underline decoration-[#1F4D3A]/30 decoration-wavy decoration-2">people actually scan.</span>
+                Fit QR codes inside your logo. <span className="text-[#1F4D3A] underline decoration-[#1F4D3A]/30 decoration-wavy decoration-2">Track every scan.</span>
               </h1>
 
               {/* Sub-headline */}
               <p className="text-sm sm:text-base text-[#6B7468] mt-3.5 leading-relaxed max-w-xl">
-                The all-in-one platform for custom logo silhouettes, dynamic URL redirects, and 4K vector exports. Turn static barcodes into memorable brand touchpoints.
+                Fit scannable QR codes directly into your brand logo silhouette with zero quiet-zone dead space. Update destination links anytime after printing and track real-time scans, devices, and locations.
               </p>
             </div>
 
