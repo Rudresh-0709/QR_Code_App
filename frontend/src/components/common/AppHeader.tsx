@@ -139,10 +139,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       <div
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`pointer-events-auto relative rounded-full border border-[#DFDCD3] bg-[#FAF9F5]/95 backdrop-blur-md text-[#16211B] shadow-xs hover:border-[#1F4D3A]/30 flex items-center justify-between transition-all duration-200 ease-out select-none ${
+        className={`pointer-events-auto relative rounded-full border-2 border-[#EBE8DF] bg-[#FAF9F5]/95 backdrop-blur-md text-[#16211B] shadow-xs hover:border-[#1F4D3A]/30 flex items-center justify-between transition-all duration-200 ease-out select-none ${
           isExpanded
-            ? 'w-full max-w-[1020px] px-4 sm:px-6 py-2 sm:py-2.5'
-            : 'w-auto max-w-[275px] px-2.5 py-1.5'
+            ? 'w-full max-w-[1040px] px-5 sm:px-7 py-3 sm:py-3.5 min-h-[58px]'
+            : 'w-auto max-w-[290px] px-3.5 py-2.5 min-h-[48px]'
         }`}
       >
         {/* Left: Brand Logo + Smoothly Unfurling Title */}
@@ -153,7 +153,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             className="flex items-center text-left group cursor-pointer focus:outline-none"
             title="QRStudio Home"
           >
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs shadow-xs group-hover:scale-105 active:scale-95 transition-transform duration-75 shrink-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs shadow-xs group-hover:scale-105 active:scale-95 transition-transform duration-75 shrink-0">
               <svg
                 className="w-4 h-4 text-white"
                 viewBox="0 0 24 24"
@@ -186,7 +186,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
         {/* Center / Navigation: Persistent 4 Option Logos with Sliding Text Labels */}
         <div className="flex items-center gap-1.5 shrink-0 mx-1">
-          <div className="w-px h-4 bg-[#DFDCD3] shrink-0" />
+          <div className="w-px h-5 bg-[#DFDCD3] shrink-0" />
 
           <nav className="flex items-center gap-1">
             {navItems.map((item) => {
@@ -203,13 +203,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                       : 'text-[#4B5563] hover:text-[#16211B] hover:bg-[#EBE8DF]/70'
                   } ${
                     isExpanded
-                      ? 'px-3 py-1.5 text-xs sm:text-sm'
-                      : 'w-7 h-7 sm:w-8 sm:h-8 justify-center'
+                      ? 'px-3.5 py-2 text-xs sm:text-sm'
+                      : 'w-8 h-8 sm:w-9 sm:h-9 justify-center'
                   }`}
                   title={item.label}
                 >
                   <Icon
-                    size={14}
+                    size={15}
                     className={`shrink-0 transition-colors duration-75 ${
                       isActive ? 'text-white' : 'text-[#4B5563]'
                     }`}
@@ -229,7 +229,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             })}
           </nav>
 
-          <div className="w-px h-4 bg-[#DFDCD3] shrink-0" />
+          <div className="w-px h-5 bg-[#DFDCD3] shrink-0" />
         </div>
 
         {/* Right: Collapsed Dot OR Expanded Auth & Status Controls */}
@@ -238,7 +238,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             /* Collapsed Right: Compact System Status Dot + User Avatar (if logged in) */
             <div className="flex items-center gap-1.5 pl-0.5">
               <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#EBE8DF] border border-[#DFDCD3] text-[#1F4D3A] text-[11px] font-medium"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBE8DF] border border-[#DFDCD3] text-[#1F4D3A] text-[11px] font-medium"
                 title={`System: ${backendOnline === true ? 'Online' : backendOnline === false ? 'Offline' : 'Connecting'}`}
               >
                 <span
@@ -254,7 +254,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
               {isAuthenticated && user && (
                 <div
-                  className="w-6 h-6 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-[10px] uppercase shadow-xs shrink-0"
+                  className="w-7 h-7 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-[11px] uppercase shadow-xs shrink-0"
                   title={user.full_name || user.email}
                 >
                   {user.full_name ? user.full_name.charAt(0) : user.email.charAt(0)}
@@ -266,7 +266,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <div className="flex items-center gap-2.5 animate-in fade-in duration-100">
               {/* Live Status Pill */}
               <div
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBE8DF] text-[#1F4D3A] text-xs font-medium border border-[#DFDCD3] shadow-2xs"
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBE8DF] text-[#1F4D3A] text-xs font-medium border border-[#DFDCD3] shadow-2xs"
                 role="status"
               >
                 <span
@@ -293,10 +293,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                    className="flex items-center gap-2 pl-2 pr-2.5 py-1 bg-[#FAF9F5] border border-[#DFDCD3] rounded-full hover:border-[#1F4D3A]/40 transition-colors duration-75 shadow-2xs cursor-pointer text-[#16211B]"
+                    className="flex items-center gap-2 pl-2 pr-3 py-1.5 bg-[#FAF9F5] border border-[#DFDCD3] rounded-full hover:border-[#1F4D3A]/40 transition-colors duration-75 shadow-2xs cursor-pointer text-[#16211B]"
                     aria-expanded={isUserMenuOpen}
                   >
-                    <div className="w-6 h-6 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs uppercase shadow-2xs">
+                    <div className="w-7 h-7 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs uppercase shadow-2xs">
                       {user.full_name ? user.full_name.charAt(0) : user.email.charAt(0)}
                     </div>
                     <div className="text-left hidden sm:block">
@@ -376,14 +376,14 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('login')}
-                    className="px-3 py-1.5 text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] hover:bg-[#EBE8DF]/70 rounded-full transition-colors duration-75 cursor-pointer whitespace-nowrap"
+                    className="px-3.5 py-2 text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] hover:bg-[#EBE8DF]/70 rounded-full transition-colors duration-75 cursor-pointer whitespace-nowrap"
                   >
                     Log In
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('register')}
-                    className="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs transition-colors duration-75 cursor-pointer flex items-center active:scale-95 whitespace-nowrap"
+                    className="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs transition-colors duration-75 cursor-pointer flex items-center active:scale-95 whitespace-nowrap"
                   >
                     <span>Start Free</span>
                   </button>

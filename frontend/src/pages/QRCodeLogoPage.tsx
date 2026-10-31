@@ -314,12 +314,6 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
           {/* Hero Row: Left headline & Right segmented mode control */}
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 sm:mb-10 pt-2 sm:pt-4">
             <div className="max-w-2xl">
-              {/* Feature / Trust Pill */}
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E6EFE8] text-[#1F4D3A] text-xs font-bold tracking-wider uppercase mb-3.5 border border-[#1F4D3A]/15 shadow-2xs">
-                <Sparkles size={13} className="text-[#1F4D3A]" />
-                <span>AI Logo Silhouette Fitting • Dynamic Scan Analytics</span>
-              </div>
-
               {/* Big Hero Headline */}
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#16211B] leading-[1.08] font-display">
                 Fit QR codes inside your logo. <span className="text-[#1F4D3A]">Track every scan.</span>
