@@ -312,18 +312,29 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
         {/* Main Content Area */}
         <main className="w-full max-w-[1180px] mx-auto px-4 sm:px-6 flex-1 flex flex-col pb-10">
           {/* Hero Row: Left headline & Right segmented mode control */}
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6 sm:mb-8">
-            <div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#16211B]">
-                Small code. <span className="text-[#1F4D3A]">Big personality.</span>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 sm:mb-10 pt-2 sm:pt-4">
+            <div className="max-w-2xl">
+              {/* Feature / Trust Pill */}
+              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#E6EFE8] text-[#1F4D3A] text-xs font-bold tracking-wider uppercase mb-3.5 border border-[#1F4D3A]/15 shadow-2xs">
+                <Sparkles size={13} className="text-[#1F4D3A]" />
+                <span>Next-Gen Branded QR Studio</span>
+                <span className="w-1 h-1 rounded-full bg-[#1F4D3A]/30" />
+                <span className="normal-case font-semibold text-[11px] text-[#1F4D3A]/80">100% Optical Pass Guarantee</span>
+              </div>
+
+              {/* Big Hero Headline */}
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#16211B] leading-[1.08] font-display">
+                Generate QR codes that <span className="text-[#1F4D3A] underline decoration-[#1F4D3A]/30 decoration-wavy decoration-2">people actually scan.</span>
               </h1>
-              <p className="text-xs sm:text-sm text-[#6B7468] mt-1.5">
-                Create custom QR codes with your logo, colors, and style.
+
+              {/* Sub-headline */}
+              <p className="text-sm sm:text-base text-[#6B7468] mt-3.5 leading-relaxed max-w-xl">
+                The all-in-one platform for custom logo silhouettes, dynamic URL redirects, and 4K vector exports. Turn static barcodes into memorable brand touchpoints.
               </p>
             </div>
 
             {/* Segmented Mode Control (Right-aligned in hero band) */}
-            <div className="shrink-0">
+            <div className="shrink-0 lg:pb-1">
               <ModeSelector
                 currentMode={config.studioMode || 'center_logo'}
                 onModeChange={(mode) => updateConfig({ studioMode: mode })}

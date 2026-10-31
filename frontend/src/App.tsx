@@ -82,8 +82,8 @@ const AppContent: React.FC = () => {
           onOpenHelp={() => setIsHelpOpen(true)}
         />
 
-        {/* View Content Router */}
-        <div className="flex-1 flex flex-col">
+        {/* View Content Router with generous clearance below floating dynamic island */}
+        <main className="flex-1 flex flex-col pt-8 sm:pt-12">
           {currentView === 'studio' && (
             <QRCodeLogoPage
               hideHeader={true}
@@ -114,7 +114,7 @@ const AppContent: React.FC = () => {
           {currentView === 'register' && (
             <RegisterPage onNavigate={navigateTo} />
           )}
-        </div>
+        </main>
 
         {/* Unified SaaS Footer */}
         <AppFooter

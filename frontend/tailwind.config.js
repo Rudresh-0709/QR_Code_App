@@ -50,7 +50,8 @@ export default {
         'elevated': '0 10px 25px -5px rgba(22, 33, 27, 0.08), 0 8px 10px -6px rgba(22, 33, 27, 0.04)',
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        sans: ['"Geist"', '"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Outfit"', '"Geist"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       textColor: {
