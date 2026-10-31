@@ -139,7 +139,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       <div
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`pointer-events-auto relative rounded-full border border-[#DFDCD3] bg-[#EBE8DF] text-[#16211B] shadow-xs hover:border-[#1F4D3A]/30 flex items-center justify-between transition-all duration-200 ease-out select-none ${
+        className={`pointer-events-auto relative rounded-full border border-[#DFDCD3] bg-[#FAF9F5]/95 backdrop-blur-md text-[#16211B] shadow-xs hover:border-[#1F4D3A]/30 flex items-center justify-between transition-all duration-200 ease-out select-none ${
           isExpanded
             ? 'w-full max-w-[1020px] px-4 sm:px-6 py-2 sm:py-2.5'
             : 'w-auto max-w-[275px] px-2.5 py-1.5'
@@ -177,7 +177,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <span className="font-extrabold text-base tracking-tight text-[#16211B] font-display whitespace-nowrap">
                 QRStudio
               </span>
-              <span className="hidden sm:inline-flex text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 bg-[#DFDCD3] text-[#1F4D3A] border border-[#1F4D3A]/15 rounded-full whitespace-nowrap">
+              <span className="hidden sm:inline-flex text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 bg-[#EBE8DF] text-[#1F4D3A] border border-[#DFDCD3] rounded-full whitespace-nowrap">
                 SaaS
               </span>
             </div>
@@ -200,7 +200,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   className={`flex items-center rounded-full transition-colors duration-75 cursor-pointer select-none ${
                     isActive
                       ? 'bg-[#1F4D3A] text-white shadow-xs font-semibold'
-                      : 'text-[#4B5563] hover:text-[#16211B] hover:bg-[#DFDCD3]/60'
+                      : 'text-[#4B5563] hover:text-[#16211B] hover:bg-[#EBE8DF]/70'
                   } ${
                     isExpanded
                       ? 'px-3 py-1.5 text-xs sm:text-sm'
@@ -238,7 +238,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             /* Collapsed Right: Compact System Status Dot + User Avatar (if logged in) */
             <div className="flex items-center gap-1.5 pl-0.5">
               <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#DFDCD3]/70 text-[#1F4D3A] text-[11px] font-medium"
+                className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#EBE8DF] border border-[#DFDCD3] text-[#1F4D3A] text-[11px] font-medium"
                 title={`System: ${backendOnline === true ? 'Online' : backendOnline === false ? 'Offline' : 'Connecting'}`}
               >
                 <span
@@ -266,7 +266,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             <div className="flex items-center gap-2.5 animate-in fade-in duration-100">
               {/* Live Status Pill */}
               <div
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DFDCD3]/70 text-[#1F4D3A] text-xs font-medium border border-[#DFDCD3] shadow-2xs"
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EBE8DF] text-[#1F4D3A] text-xs font-medium border border-[#DFDCD3] shadow-2xs"
                 role="status"
               >
                 <span
@@ -293,7 +293,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                    className="flex items-center gap-2 pl-2 pr-2.5 py-1 bg-[#EBE8DF] border border-[#DFDCD3] rounded-full hover:border-[#1F4D3A]/40 transition-colors duration-75 shadow-2xs cursor-pointer text-[#16211B]"
+                    className="flex items-center gap-2 pl-2 pr-2.5 py-1 bg-[#FAF9F5] border border-[#DFDCD3] rounded-full hover:border-[#1F4D3A]/40 transition-colors duration-75 shadow-2xs cursor-pointer text-[#16211B]"
                     aria-expanded={isUserMenuOpen}
                   >
                     <div className="w-6 h-6 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs uppercase shadow-2xs">
@@ -376,7 +376,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('login')}
-                    className="px-3 py-1.5 text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] hover:bg-[#DFDCD3]/60 rounded-full transition-colors duration-75 cursor-pointer whitespace-nowrap"
+                    className="px-3 py-1.5 text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] hover:bg-[#EBE8DF]/70 rounded-full transition-colors duration-75 cursor-pointer whitespace-nowrap"
                   >
                     Log In
                   </button>
