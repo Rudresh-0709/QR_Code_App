@@ -76,9 +76,9 @@ body {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0.24;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.16) 30%, rgba(0, 0, 0, 0.6) 62%, rgba(0, 0, 0, 0.95) 88%, rgba(0, 0, 0, 1) 100%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 42%, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.16) 30%, rgba(0, 0, 0, 0.6) 62%, rgba(0, 0, 0, 0.95) 88%, rgba(0, 0, 0, 1) 100%);
+  opacity: 0.38;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.16) 30%, rgba(0, 0, 0, 0.65) 64%, rgba(0, 0, 0, 0.98) 86%, rgba(0, 0, 0, 1) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.16) 30%, rgba(0, 0, 0, 0.65) 64%, rgba(0, 0, 0, 0.98) 86%, rgba(0, 0, 0, 1) 100%);
 }
 
 .qr-grid-background::after {

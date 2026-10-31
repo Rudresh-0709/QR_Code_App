@@ -8,6 +8,7 @@ import {
   Sparkles,
   Smartphone,
   LayoutGrid,
+  QrCode,
 } from 'lucide-react';
 import { CardSpotlight } from '../common/CardSpotlight';
 import { DeviceMockup } from '../common/DeviceMockup';
@@ -341,10 +342,7 @@ export const PersistentPreview: React.FC<PersistentPreviewProps> = ({
                   <span>Rendering...</span>
                 </>
               ) : (
-                <>
-                  <Sparkles size={14} />
-                  <span>{result && isStale ? 'Update preview' : 'Generate QR code'}</span>
-                </>
+                <span>{result && isStale ? 'Update preview' : 'Generate QR code'}</span>
               )}
             </button>
           ) : (
@@ -394,7 +392,7 @@ export const PersistentPreview: React.FC<PersistentPreviewProps> = ({
               {isQrRendered ? (
                 <img src={result!.image_base64} alt="Thumb" className="w-full h-full object-contain" />
               ) : (
-                <Sparkles size={14} className="text-[#1F4D3A]" />
+                <QrCode size={14} className="text-[#1F4D3A]" />
               )}
             </div>
             <div className="min-w-0">
@@ -413,9 +411,8 @@ export const PersistentPreview: React.FC<PersistentPreviewProps> = ({
               type="button"
               disabled={isGenerating}
               onClick={onGenerate}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs bg-[#1F4D3A] text-white hover:bg-[#16382B]"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-xs bg-[#1F4D3A] text-white hover:bg-[#16382B]"
             >
-              <Sparkles size={13} />
               <span>Generate</span>
             </button>
           ) : (

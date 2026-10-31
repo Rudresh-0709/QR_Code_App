@@ -322,7 +322,7 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
 
               {/* Big Hero Headline */}
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-[#16211B] leading-[1.08] font-display">
-                Fit QR codes inside your logo. <span className="text-[#1F4D3A] underline decoration-[#1F4D3A]/30 decoration-wavy decoration-2">Track every scan.</span>
+                Fit QR codes inside your logo. <span className="text-[#1F4D3A]">Track every scan.</span>
               </h1>
 
               {/* Sub-headline */}

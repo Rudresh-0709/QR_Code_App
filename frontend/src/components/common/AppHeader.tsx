@@ -139,7 +139,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       <div
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
-        className={`pointer-events-auto relative rounded-full border border-[#E4E2D9] bg-[#FAF9F5]/95 text-[#16211B] backdrop-blur-xl shadow-lg shadow-[#1F4D3A]/5 hover:shadow-xl hover:shadow-[#1F4D3A]/10 hover:border-[#1F4D3A]/30 flex items-center justify-between transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] select-none ${
+        className={`pointer-events-auto relative rounded-full border border-[#DFDCD3] bg-[#EBE8DF] text-[#16211B] shadow-xs hover:border-[#1F4D3A]/30 flex items-center justify-between transition-all duration-200 ease-out select-none ${
           isExpanded
             ? 'w-full max-w-[1020px] px-4 sm:px-6 py-2 sm:py-2.5'
             : 'w-auto max-w-[275px] px-2.5 py-1.5'
@@ -153,7 +153,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             className="flex items-center text-left group cursor-pointer focus:outline-none"
             title="QRStudio Home"
           >
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs shadow-xs group-hover:scale-105 active:scale-95 transition-transform shrink-0">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs shadow-xs group-hover:scale-105 active:scale-95 transition-transform duration-75 shrink-0">
               <svg
                 className="w-4 h-4 text-white"
                 viewBox="0 0 24 24"
@@ -170,14 +170,14 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
             {/* Brand Title: Expands smoothly on hover */}
             <div
-              className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              className={`flex items-center gap-2 overflow-hidden transition-all duration-200 ease-out ${
                 isExpanded ? 'max-w-[170px] opacity-100 ml-2.5' : 'max-w-0 opacity-0 pointer-events-none'
               }`}
             >
               <span className="font-extrabold text-base tracking-tight text-[#16211B] font-display whitespace-nowrap">
                 QRStudio
               </span>
-              <span className="hidden sm:inline-flex text-[10px] font-bold tracking-wider uppercase px-1.5 py-0.5 bg-[#E6EFE8] text-[#1F4D3A] border border-[#1F4D3A]/20 rounded-md whitespace-nowrap">
+              <span className="hidden sm:inline-flex text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 bg-[#DFDCD3] text-[#1F4D3A] border border-[#1F4D3A]/15 rounded-full whitespace-nowrap">
                 SaaS
               </span>
             </div>
@@ -186,7 +186,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
         {/* Center / Navigation: Persistent 4 Option Logos with Sliding Text Labels */}
         <div className="flex items-center gap-1.5 shrink-0 mx-1">
-          <div className="w-px h-4 bg-[#E4E2D9] shrink-0" />
+          <div className="w-px h-4 bg-[#DFDCD3] shrink-0" />
 
           <nav className="flex items-center gap-1">
             {navItems.map((item) => {
@@ -197,10 +197,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   key={item.id}
                   type="button"
                   onClick={item.onClick}
-                  className={`flex items-center rounded-full transition-all duration-200 cursor-pointer ${
+                  className={`flex items-center rounded-full transition-colors duration-75 cursor-pointer select-none ${
                     isActive
-                      ? 'bg-[#1F4D3A] text-white shadow-xs font-bold'
-                      : 'text-[#6B7468] hover:text-[#16211B] hover:bg-[#E6EFE8]'
+                      ? 'bg-[#1F4D3A] text-white shadow-xs font-semibold'
+                      : 'text-[#4B5563] hover:text-[#16211B] hover:bg-[#DFDCD3]/60'
                   } ${
                     isExpanded
                       ? 'px-3 py-1.5 text-xs sm:text-sm'
@@ -208,10 +208,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   }`}
                   title={item.label}
                 >
-                  <Icon size={14} className={isActive ? 'text-white shrink-0' : 'text-[#1F4D3A] shrink-0'} />
+                  <Icon
+                    size={14}
+                    className={`shrink-0 transition-colors duration-75 ${
+                      isActive ? 'text-white' : 'text-[#4B5563]'
+                    }`}
+                  />
                   {/* Text label slides out on hover */}
                   <span
-                    className={`overflow-hidden transition-all duration-200 ease-out whitespace-nowrap ${
+                    className={`overflow-hidden transition-all duration-150 ease-out whitespace-nowrap ${
                       isExpanded
                         ? 'max-w-[100px] opacity-100 ml-1.5 font-medium'
                         : 'max-w-0 opacity-0 pointer-events-none'
@@ -224,7 +229,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             })}
           </nav>
 
-          <div className="w-px h-4 bg-[#E4E2D9] shrink-0" />
+          <div className="w-px h-4 bg-[#DFDCD3] shrink-0" />
         </div>
 
         {/* Right: Collapsed Dot OR Expanded Auth & Status Controls */}
@@ -233,7 +238,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             /* Collapsed Right: Compact System Status Dot + User Avatar (if logged in) */
             <div className="flex items-center gap-1.5 pl-0.5">
               <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#E6EFE8] text-[#1F4D3A] text-[11px] font-medium"
+                className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#DFDCD3]/70 text-[#1F4D3A] text-[11px] font-medium"
                 title={`System: ${backendOnline === true ? 'Online' : backendOnline === false ? 'Offline' : 'Connecting'}`}
               >
                 <span
@@ -258,10 +263,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             </div>
           ) : (
             /* Expanded Right: Full System Badge + Auth Buttons / User Profile */
-            <div className="flex items-center gap-2.5 animate-in fade-in duration-150">
+            <div className="flex items-center gap-2.5 animate-in fade-in duration-100">
               {/* Live Status Pill */}
               <div
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E6EFE8] text-[#1F4D3A] text-xs font-medium border border-[#1F4D3A]/15 shadow-2xs"
+                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#DFDCD3]/70 text-[#1F4D3A] text-xs font-medium border border-[#DFDCD3] shadow-2xs"
                 role="status"
               >
                 <span
@@ -288,32 +293,32 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                    className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 bg-white border border-[#E4E2D9] rounded-2xl hover:border-[#1F4D3A] transition-all shadow-2xs cursor-pointer text-[#16211B]"
+                    className="flex items-center gap-2 pl-2 pr-2.5 py-1 bg-[#EBE8DF] border border-[#DFDCD3] rounded-full hover:border-[#1F4D3A]/40 transition-colors duration-75 shadow-2xs cursor-pointer text-[#16211B]"
                     aria-expanded={isUserMenuOpen}
                   >
-                    <div className="w-7 h-7 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs uppercase shadow-2xs">
+                    <div className="w-6 h-6 rounded-full bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs uppercase shadow-2xs">
                       {user.full_name ? user.full_name.charAt(0) : user.email.charAt(0)}
                     </div>
                     <div className="text-left hidden sm:block">
-                      <span className="block text-xs font-bold text-[#16211B] leading-none truncate max-w-[100px]">
+                      <span className="block text-xs font-semibold text-[#16211B] leading-none truncate max-w-[100px]">
                         {user.full_name || user.email.split('@')[0]}
                       </span>
                       <div className="mt-0.5">{getTierBadge(user.plan_tier)}</div>
                     </div>
-                    <ChevronDown size={14} className="text-[#6B7468]" />
+                    <ChevronDown size={14} className="text-[#4B5563]" />
                   </button>
 
                   {/* Dropdown Menu */}
                   {isUserMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-56 bg-white border border-[#E4E2D9] rounded-2xl shadow-elevated p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 text-[#16211B]">
-                      <div className="px-3 py-2 border-b border-[#E4E2D9]/60 mb-1">
+                    <div className="absolute right-0 mt-2 w-56 bg-[#FAF9F5] border border-[#DFDCD3] rounded-2xl shadow-elevated p-1.5 z-50 animate-in fade-in zoom-in-95 duration-75 text-[#16211B]">
+                      <div className="px-3 py-2 border-b border-[#DFDCD3] mb-1">
                         <p className="text-xs font-bold text-[#16211B] truncate">
                           {user.full_name || 'My Account'}
                         </p>
-                        <p className="text-[11px] text-[#6B7468] truncate">{user.email}</p>
+                        <p className="text-[11px] text-[#4B5563] truncate">{user.email}</p>
                         <div className="mt-1.5 flex items-center gap-1.5">
                           {getTierBadge(user.plan_tier)}
-                          <span className="text-[11px] text-[#6B7468]">Subscriber</span>
+                          <span className="text-[11px] text-[#4B5563]">Subscriber</span>
                         </div>
                       </div>
 
@@ -323,7 +328,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                           setIsUserMenuOpen(false);
                           onNavigate('account');
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#16211B] hover:bg-[#F5F4EF] transition-colors cursor-pointer text-left"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#16211B] hover:bg-[#EBE8DF] transition-colors duration-75 cursor-pointer text-left"
                       >
                         <UserIcon size={14} className="text-[#1F4D3A]" />
                         <span>Account & Quotas</span>
@@ -335,7 +340,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                           setIsUserMenuOpen(false);
                           onNavigate('account');
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#16211B] hover:bg-[#F5F4EF] transition-colors cursor-pointer text-left"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#16211B] hover:bg-[#EBE8DF] transition-colors duration-75 cursor-pointer text-left"
                       >
                         <Key size={14} className="text-[#1F4D3A]" />
                         <span>Developer API Keys</span>
@@ -347,18 +352,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                           setIsUserMenuOpen(false);
                           onNavigate('pricing');
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#16211B] hover:bg-[#F5F4EF] transition-colors cursor-pointer text-left"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#16211B] hover:bg-[#EBE8DF] transition-colors duration-75 cursor-pointer text-left"
                       >
                         <Sparkles size={14} className="text-[#1F4D3A]" />
                         <span>Upgrade Plan</span>
                       </button>
 
-                      <div className="border-t border-[#E4E2D9]/60 my-1" />
+                      <div className="border-t border-[#DFDCD3] my-1" />
 
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer text-left"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors duration-75 cursor-pointer text-left"
                       >
                         <LogOut size={14} />
                         <span>Sign Out</span>
@@ -371,17 +376,16 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('login')}
-                    className="px-3 py-1.5 text-xs sm:text-sm font-semibold text-[#16211B] hover:text-[#1F4D3A] transition-colors cursor-pointer whitespace-nowrap"
+                    className="px-3 py-1.5 text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] hover:bg-[#DFDCD3]/60 rounded-full transition-colors duration-75 cursor-pointer whitespace-nowrap"
                   >
                     Log In
                   </button>
                   <button
                     type="button"
                     onClick={() => onNavigate('register')}
-                    className="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-95 whitespace-nowrap"
+                    className="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs transition-colors duration-75 cursor-pointer flex items-center active:scale-95 whitespace-nowrap"
                   >
                     <span>Start Free</span>
-                    <Sparkles size={13} className="text-amber-300" />
                   </button>
                 </div>
               )}
@@ -390,7 +394,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="p-1.5 rounded-xl text-[#16211B] hover:bg-[#EAE8DE] md:hidden cursor-pointer"
+                className="p-1.5 rounded-full text-[#16211B] hover:bg-[#DFDCD3] md:hidden cursor-pointer transition-colors duration-75"
                 aria-label="Toggle Navigation"
               >
                 {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -401,7 +405,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
         {/* Mobile Drawer Menu when expanded on phone */}
         {isExpanded && isMobileMenuOpen && (
-          <div className="absolute top-full left-0 right-0 mt-2 bg-[#FAF9F5] border border-[#E4E2D9] rounded-2xl p-3 shadow-xl md:hidden space-y-1.5 animate-in slide-in-from-top-2 duration-150">
+          <div className="absolute top-full left-0 right-0 mt-2 bg-[#FAF9F5] border border-[#DFDCD3] rounded-2xl p-3 shadow-xl md:hidden space-y-1.5 animate-in slide-in-from-top-2 duration-150">
             {navItems.map((item) => {
               const Icon = item.icon;
               return (
@@ -412,7 +416,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     item.onClick();
                   }}
-                  className="w-full text-left px-3 py-2 rounded-xl text-sm font-bold text-[#16211B] hover:bg-[#E6EFE8] flex items-center gap-2.5"
+                  className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-[#16211B] hover:bg-[#EBE8DF] transition-colors duration-75 flex items-center gap-2.5 cursor-pointer"
                 >
                   <Icon size={16} className="text-[#1F4D3A]" />
                   <span>{item.label}</span>
@@ -427,7 +431,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   setIsMobileMenuOpen(false);
                   onNavigate('account');
                 }}
-                className="w-full text-left px-3 py-2 rounded-xl text-sm font-bold text-[#16211B] hover:bg-[#E6EFE8] flex items-center gap-2.5"
+                className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-[#16211B] hover:bg-[#EBE8DF] transition-colors duration-75 flex items-center gap-2.5 cursor-pointer"
               >
                 <UserIcon size={16} className="text-[#1F4D3A]" />
                 <span>Account & API Keys</span>
@@ -441,7 +445,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   setIsMobileMenuOpen(false);
                   onOpenHelp();
                 }}
-                className="w-full text-left px-3 py-2 rounded-xl text-sm font-semibold text-[#6B7468] hover:bg-[#E6EFE8]"
+                className="w-full text-left px-3 py-2 rounded-xl text-sm font-medium text-[#4B5563] hover:bg-[#EBE8DF] transition-colors duration-75 cursor-pointer"
               >
                 How it works
               </button>

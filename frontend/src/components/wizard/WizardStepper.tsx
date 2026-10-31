@@ -49,7 +49,7 @@ export const WizardStepper: React.FC<WizardStepperProps> = ({
                   }`}
                 >
                   <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold transition-all shrink-0 ${
+                    className={`w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold transition-all shrink-0 text-center leading-none ${
                       isCompleted || isActive
                         ? 'bg-[#1F4D3A] text-white'
                         : 'border border-[#D1D5DB] text-[#9CA3AF] bg-transparent'
@@ -58,7 +58,9 @@ export const WizardStepper: React.FC<WizardStepperProps> = ({
                     {isCompleted ? (
                       <Check size={13} strokeWidth={2.5} aria-hidden="true" />
                     ) : (
-                      step.id
+                      <span className="block leading-none select-none translate-y-[-0.5px]">
+                        {step.id}
+                      </span>
                     )}
                   </span>
                   <span

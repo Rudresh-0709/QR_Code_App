@@ -33,6 +33,31 @@ export const InteractiveGridBackground: React.FC = () => {
     const RADIUS_SQ = RADIUS * RADIUS;
 
     let points: Point[] = [];
+    let gradientFill: CanvasGradient | string = '#16211B';
+
+    const createGradientFill = () => {
+      if (!ctx || width === 0 || height === 0) return '#16211B';
+      const centerX = width * 0.5;
+      const centerY = height * 0.45;
+      const innerRadius = Math.min(width, height) * 0.18;
+      const outerRadius = Math.max(width, height) * 0.72;
+
+      const grad = ctx.createRadialGradient(
+        centerX,
+        centerY,
+        innerRadius,
+        centerX,
+        centerY,
+        outerRadius
+      );
+      // Softer mid-tone at center
+      grad.addColorStop(0, '#3A4D40');
+      // Darker rich green-charcoal tone transitioning outward
+      grad.addColorStop(0.5, '#192620');
+      // Deep, tone-darker charcoal at the outer edges for an immersive vignette
+      grad.addColorStop(1, '#09100C');
+      return grad;
+    };
 
     // Mouse state
     const mouse = {
@@ -57,6 +82,8 @@ export const InteractiveGridBackground: React.FC = () => {
       canvas.style.height = `${height}px`;
 
       ctx.scale(dpr, dpr);
+
+      gradientFill = createGradientFill();
 
       // Create grid points
       const newPoints: Point[] = [];
@@ -89,7 +116,7 @@ export const InteractiveGridBackground: React.FC = () => {
     const drawStatic = () => {
       if (!ctx) return;
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = '#16211B';
+      ctx.fillStyle = gradientFill;
       ctx.beginPath();
       for (let i = 0; i < points.length; i++) {
         const pt = points[i];
@@ -176,7 +203,7 @@ export const InteractiveGridBackground: React.FC = () => {
 
       // Render frame
       ctx.clearRect(0, 0, width, height);
-      ctx.fillStyle = '#16211B';
+      ctx.fillStyle = gradientFill;
       ctx.beginPath();
       for (let i = 0; i < points.length; i++) {
         const pt = points[i];
