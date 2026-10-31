@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.db.models import DynamicQR
+from app.db.saas_models import User
+from app.api.auth_deps import get_optional_user
 from app.services.analytics_service import get_qr_analytics
 from app.services.redirect_service import cache_slug, invalidate_slug
 from app.engine.payload_builders import format_payload
@@ -48,6 +50,7 @@ class UpdateDynamicQRRequest(BaseModel):
 def create_dynamic_qr(
     req: CreateDynamicQRRequest,
     request: Request,
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """Create a new dynamic QR code supporting all content types."""
@@ -85,13 +88,25 @@ def create_dynamic_qr(
         else:
             raise HTTPException(status_code=500, detail="Failed to generate a unique short slug.")
 
+    # Check Free plan quota if authenticated
+    if current_user and current_user.plan_tier == "free":
+        existing_count = db.query(DynamicQR).filter(DynamicQR.user_id == current_user.id).count()
+        if existing_count >= 3:
+            raise HTTPException(
+                status_code=403,
+                detail="Free tier quota reached (maximum 3 dynamic QRs). Upgrade to Pro for unlimited dynamic codes.",
+            )
+
+    effective_tier = "pro" if (current_user and current_user.plan_tier in ("pro", "enterprise")) else (req.tier if req.tier in ("free", "pro") else "free")
+
     qr = DynamicQR(
+        user_id=current_user.id if current_user else None,
         slug=chosen_slug,
         title=req.title.strip() if req.title else "Untitled Dynamic QR",
         content_type=content_type,
         destination_url=clean_dest,
         content_data=json.dumps(req.content_data) if req.content_data else None,
-        tier=req.tier if req.tier in ("free", "pro") else "free",
+        tier=effective_tier,
         is_active=True,
         total_scans=0,
     )
@@ -119,11 +134,16 @@ def create_dynamic_qr(
 @router.get("/list")
 def list_dynamic_qrs(
     request: Request,
+    mine_only: bool = False,
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """List all dynamic QR codes with their current scan counts."""
     base_url = str(request.base_url).rstrip("/")
-    qrs = db.query(DynamicQR).order_by(DynamicQR.created_at.desc()).all()
+    query = db.query(DynamicQR)
+    if mine_only and current_user:
+        query = query.filter(DynamicQR.user_id == current_user.id)
+    qrs = query.order_by(DynamicQR.created_at.desc()).all()
     return [qr.to_dict(base_url) for qr in qrs]
 
 
@@ -131,6 +151,7 @@ def list_dynamic_qrs(
 def get_dynamic_qr_details(
     slug: str,
     request: Request,
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """Get details for a single dynamic QR code."""
@@ -146,6 +167,7 @@ def update_dynamic_qr(
     slug: str,
     req: UpdateDynamicQRRequest,
     request: Request,
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """Dynamically change destination URL or settings without altering the QR graphic."""
@@ -211,6 +233,7 @@ def update_dynamic_qr(
 @router.get("/{slug}/analytics")
 def get_dynamic_qr_analytics(
     slug: str,
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """Fetch complete scan analytics, timeline, and device metrics."""
@@ -225,6 +248,7 @@ def get_dynamic_qr_analytics(
 @router.delete("/{slug}")
 def delete_dynamic_qr(
     slug: str,
+    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     """Delete a dynamic QR code and all its scan events."""

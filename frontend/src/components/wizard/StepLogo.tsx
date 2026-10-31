@@ -8,10 +8,12 @@ import {
   Info,
   CheckCircle2,
   AlertCircle,
-  Scissors,
-  Crop,
+  Wand2,
+  Crosshair,
+  Eye,
+  Check,
 } from 'lucide-react';
-import type { QRLogoConfig } from '../../types/qrLogo';
+import type { QRLogoConfig, MaskPreviewResponse } from '../../types/qrLogo';
 import { DEFAULT_CONFIG } from '../../hooks/useGenerateQRCodeLogo';
 
 interface StepLogoProps {
@@ -19,9 +21,14 @@ interface StepLogoProps {
   logoFile: File | null;
   logoPreviewUrl: string | null;
   logoDimensions: { width: number; height: number } | null;
+  maskPreview?: MaskPreviewResponse | null;
+  isExtractingMask?: boolean;
+  maskExtractError?: string | null;
   onLogoFileSelect: (file: File | null) => void;
   onLoadSampleLogo: () => void;
   onUpdateConfig: (partial: Partial<QRLogoConfig>) => void;
+  onPreviewMask?: () => void;
+  onClearMaskPreview?: () => void;
   disabled?: boolean;
 }
 
@@ -30,9 +37,14 @@ export const StepLogo: React.FC<StepLogoProps> = ({
   logoFile,
   logoPreviewUrl,
   logoDimensions,
+  maskPreview,
+  isExtractingMask,
+  maskExtractError,
   onLogoFileSelect,
   onLoadSampleLogo,
   onUpdateConfig,
+  onPreviewMask,
+  onClearMaskPreview,
   disabled,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -68,6 +80,14 @@ export const StepLogo: React.FC<StepLogoProps> = ({
     }
   };
 
+  // Alignment presets for Fitted Single QR
+  const applyAlignmentPreset = (x: number, y: number) => {
+    onUpdateConfig({
+      fitPositionX: x,
+      fitPositionY: y,
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Mode Context Notice */}
@@ -90,8 +110,8 @@ export const StepLogo: React.FC<StepLogoProps> = ({
             </span>
             <p className="leading-relaxed">
               {!logoFile
-                ? 'Logo Silhouette mode tiles QR modules into an artistic shape. Upload a high-contrast icon, symbol, or silhouette below to proceed.'
-                : 'Your silhouette artwork is loaded. QR code modules will be arranged to reveal this shape.'}
+                ? 'Logo Silhouette mode fills an artistic shape with QR modules. Upload a high-contrast icon, symbol, or silhouette below to proceed.'
+                : 'Your silhouette artwork is loaded. QR code modules and artificial pixels will be arranged to form this shape.'}
             </p>
           </div>
         </div>
@@ -132,7 +152,7 @@ export const StepLogo: React.FC<StepLogoProps> = ({
               type="button"
               disabled={disabled}
               onClick={onLoadSampleLogo}
-              className="text-xs font-semibold text-[#1F4D3A] hover:underline inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#1F4D3A] rounded px-1"
+              className="text-xs font-semibold text-[#1F4D3A] hover:underline inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#1F4D3A] rounded px-1 cursor-pointer"
             >
               <Sparkles size={13} />
               <span>Try a sample logo</span>
@@ -210,7 +230,7 @@ export const StepLogo: React.FC<StepLogoProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3 py-1.5 rounded-xl border border-[#E4E2D9] bg-white text-xs font-semibold text-[#16211B] hover:bg-[#F5F4EF] inline-flex items-center gap-1.5 shadow-sm"
+                  className="px-3 py-1.5 rounded-xl border border-[#E4E2D9] bg-white text-xs font-semibold text-[#16211B] hover:bg-[#F5F4EF] inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <RefreshCw size={13} />
                   <span>Replace</span>
@@ -218,7 +238,7 @@ export const StepLogo: React.FC<StepLogoProps> = ({
                 <button
                   type="button"
                   onClick={() => onLogoFileSelect(null)}
-                  className="px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs font-semibold text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1.5 shadow-sm"
+                  className="px-3 py-1.5 rounded-xl border border-rose-200 bg-white text-xs font-semibold text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1.5 shadow-sm cursor-pointer"
                 >
                   <Trash2 size={13} />
                   <span>Remove</span>
@@ -227,114 +247,533 @@ export const StepLogo: React.FC<StepLogoProps> = ({
             </div>
           )}
 
-          {/* Preparation Controls (When artwork is present) */}
+          {/* Background Removal Middleware Panel */}
           {logoFile && (
-            <div className="pt-3 border-t border-[#E4E2D9] space-y-3">
-              <span className="text-xs font-bold text-[#16211B] block">Artwork Preparation Controls</span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Trim Padding Toggle */}
-                <div className="flex items-center justify-between p-3 rounded-xl border border-[#E4E2D9] bg-white">
-                  <div className="flex items-center gap-2">
-                    <Scissors size={15} className="text-[#1F4D3A]" />
-                    <div>
-                      <span className="text-xs font-semibold text-[#16211B] block">Trim Transparent Padding</span>
-                      <span className="text-[10px] text-[#6B7468]">Crop extra transparent borders</span>
-                    </div>
+            <div className="pt-4 border-t border-[#E4E2D9] space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Wand2 size={16} className="text-[#1F4D3A]" />
+                  <div>
+                    <span className="text-xs font-bold text-[#16211B] block">
+                      Background Removal Middleware
+                    </span>
+                    <span className="text-[10px] text-[#6B7468]">
+                      Isolate shapes from logos with solid or white backgrounds
+                    </span>
                   </div>
+                </div>
+
+                <label className="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={config.edgeSmoothing ?? true}
-                    onChange={(e) => onUpdateConfig({ edgeSmoothing: e.target.checked })}
-                    className="rounded border-[#E4E2D9] text-[#1F4D3A] focus:ring-[#1F4D3A]"
+                    checked={config.autoRemoveBackground ?? false}
+                    onChange={(e) => onUpdateConfig({ autoRemoveBackground: e.target.checked })}
+                    className="sr-only peer"
                   />
-                </div>
+                  <div className="w-9 h-5 bg-[#E4E2D9] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[#E4E2D9] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#1F4D3A]"></div>
+                </label>
+              </div>
 
-                {/* Aspect Ratio / Fit Mode */}
-                <div className="flex items-center justify-between p-3 rounded-xl border border-[#E4E2D9] bg-white">
-                  <div className="flex items-center gap-2">
-                    <Crop size={15} className="text-[#1F4D3A]" />
+              {config.autoRemoveBackground && (
+                <div className="p-3.5 bg-[#F5F4EF]/70 border border-[#E4E2D9] rounded-xl space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Background Target Color */}
                     <div>
-                      <span className="text-xs font-semibold text-[#16211B] block">Aspect Fit Mode</span>
-                      <span className="text-[10px] text-[#6B7468]">Contain within bounds</span>
+                      <label className="text-[11px] font-semibold text-[#16211B] block mb-1">
+                        Target Background Color
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={config.removeBackgroundColor || '#FFFFFF'}
+                          onChange={(e) => onUpdateConfig({ removeBackgroundColor: e.target.value })}
+                          className="w-8 h-8 rounded-lg border border-[#E4E2D9] p-0.5 cursor-pointer bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onUpdateConfig({ removeBackgroundColor: '#FFFFFF' })}
+                          className={`px-2 py-1 text-[11px] font-medium rounded-lg border cursor-pointer ${
+                            config.removeBackgroundColor === '#FFFFFF'
+                              ? 'bg-[#1F4D3A] text-white border-[#1F4D3A]'
+                              : 'bg-white border-[#E4E2D9] text-[#16211B] hover:bg-[#F5F4EF]'
+                          }`}
+                        >
+                          White
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateConfig({ removeBackgroundColor: '#000000' })}
+                          className={`px-2 py-1 text-[11px] font-medium rounded-lg border cursor-pointer ${
+                            config.removeBackgroundColor === '#000000'
+                              ? 'bg-[#1F4D3A] text-white border-[#1F4D3A]'
+                              : 'bg-white border-[#E4E2D9] text-[#16211B] hover:bg-[#F5F4EF]'
+                          }`}
+                        >
+                          Black
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Color Distance Tolerance Slider */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[11px] font-semibold text-[#16211B]">
+                          Color Tolerance: {config.backgroundColorTolerance ?? 24}
+                        </label>
+                        <span className="text-[10px] text-[#6B7468]">Delta distance</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="5"
+                        max="80"
+                        step="1"
+                        value={config.backgroundColorTolerance ?? 24}
+                        onChange={(e) => onUpdateConfig({ backgroundColorTolerance: parseInt(e.target.value, 10) })}
+                        className="w-full accent-[#1F4D3A]"
+                      />
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-[#1F4D3A] bg-[#E6EFE8] px-2 py-0.5 rounded-md">
-                    Contain
-                  </span>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E4E2D9]/70">
+                    <label className="flex items-center gap-2 text-xs text-[#16211B] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={config.invertSilhouette ?? false}
+                        onChange={(e) => onUpdateConfig({ invertSilhouette: e.target.checked })}
+                        className="rounded border-[#E4E2D9] text-[#1F4D3A] focus:ring-[#1F4D3A]"
+                      />
+                      <span className="text-[11px] font-medium">Invert Silhouette Mask</span>
+                    </label>
+
+                    {onPreviewMask && (
+                      <button
+                        type="button"
+                        disabled={isExtractingMask}
+                        onClick={onPreviewMask}
+                        className="px-3 py-1 bg-white hover:bg-[#E6EFE8] text-[#1F4D3A] border border-[#1F4D3A]/30 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                      >
+                        {isExtractingMask ? (
+                          <>
+                            <RefreshCw size={12} className="animate-spin" />
+                            <span>Extracting...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye size={12} />
+                            <span>Preview Mask Cutout</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Mask Preview Output */}
+                  {maskPreview && (
+                    <div className="mt-2 p-3 bg-white border border-[#E4E2D9] rounded-xl flex items-center justify-between gap-3 shadow-2xs">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className="w-14 h-14 rounded-lg border border-[#E4E2D9] p-1 flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundImage:
+                              'linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)',
+                            backgroundSize: '10px 10px',
+                            backgroundPosition: '0 0, 0 5px, 5px -5px, -5px 0px',
+                          }}
+                        >
+                          <img
+                            src={maskPreview.cleaned_image_base64}
+                            alt="Cleaned silhouette mask"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <div className="text-xs">
+                          <span className="font-bold text-[#1F4D3A] flex items-center gap-1">
+                            <Check size={13} /> Clean Mask Extracted
+                          </span>
+                          <p className="text-[11px] text-[#6B7468] mt-0.5">
+                            Coverage: <strong>{maskPreview.coverage_percent}%</strong> · Background: {maskPreview.detected_bg_color}
+                          </p>
+                        </div>
+                      </div>
+
+                      {onClearMaskPreview && (
+                        <button
+                          type="button"
+                          onClick={onClearMaskPreview}
+                          className="text-xs text-[#6B7468] hover:text-rose-600 underline cursor-pointer"
+                        >
+                          Dismiss
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {maskExtractError && (
+                    <div className="p-2 text-xs text-rose-600 bg-rose-50 rounded-lg border border-rose-200">
+                      {maskExtractError}
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
             </div>
           )}
 
-          {/* Silhouette Fill / QR Layout Mode Selector (Artistic vs Balanced) */}
+          {/* Silhouette Fill / QR Layout Mode Selector (Artistic vs Balanced vs Fitted Single QR) */}
           {isSilhouette && (
-            <div className="pt-3 border-t border-[#E4E2D9] space-y-2.5">
+            <div className="pt-4 border-t border-[#E4E2D9] space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#16211B] block">
-                  Silhouette Fill Style
+                  Silhouette Fill & Fitting Strategy
                 </span>
                 <span className="text-[11px] font-semibold text-[#1F4D3A] bg-[#E6EFE8] px-2 py-0.5 rounded-full">
-                  {config.generationMode === 'artistic' ? 'Tile-Based Only' : 'Center Functional QR'}
+                  {config.mode === 'fitted_single_qr'
+                    ? 'Fitted Single QR + Artificial Pixels'
+                    : config.generationMode === 'artistic'
+                    ? 'Tile-Based Mosaic Only'
+                    : 'Balanced Central QR'}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* Pure Tile-Based Artistic Mode */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                {/* 1. Fitted Single QR + Artificial Pixels */}
                 <button
                   type="button"
                   disabled={disabled}
                   onClick={() =>
                     onUpdateConfig({
+                      mode: 'fitted_single_qr',
+                      generationMode: 'balanced',
+                      autoFunctionalRegion: false,
+                    })
+                  }
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    config.mode === 'fitted_single_qr'
+                      ? 'bg-[#E6EFE8] border-[#1F4D3A] text-[#1F4D3A] ring-1 ring-[#1F4D3A] shadow-2xs font-semibold'
+                      : 'bg-white border-[#E4E2D9] hover:border-[#1F4D3A]/40 text-[#16211B] hover:bg-[#FAFAF8]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-bold">Fitted Single QR</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-white border border-current">
+                      Custom Fit
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#6B7468] leading-relaxed">
+                    Single scannable QR fitted inside the logo, with artificial modules filling the silhouette.
+                  </p>
+                </button>
+
+                {/* 2. Pure Tile-Based Artistic Mode */}
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() =>
+                    onUpdateConfig({
+                      mode: 'seamless_tiled_fill',
                       generationMode: 'artistic',
                       autoFunctionalRegion: false,
                       scanOptimizationEnabled: false,
                     })
                   }
                   className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    config.generationMode === 'artistic'
+                    config.mode !== 'fitted_single_qr' && config.generationMode === 'artistic'
                       ? 'bg-[#E6EFE8] border-[#1F4D3A] text-[#1F4D3A] ring-1 ring-[#1F4D3A] shadow-2xs font-semibold'
                       : 'bg-white border-[#E4E2D9] hover:border-[#1F4D3A]/40 text-[#16211B] hover:bg-[#FAFAF8]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold">Artistic (Tile-Based Only)</span>
+                    <span className="text-xs font-bold">Repeating Mosaic</span>
                     <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-white border border-current">
-                      No Center Box
+                      Micro Tiles
                     </span>
                   </div>
                   <p className="text-[11px] text-[#6B7468] leading-relaxed">
-                    Pure seamless repeating micro-QR tiles across the silhouette. No huge QR code in the middle.
+                    Repeating pattern of smaller QR tiles seamlessly tessellated across the silhouette.
                   </p>
                 </button>
 
-                {/* Balanced Mode with Center QR */}
+                {/* 3. Balanced Mode with Center QR */}
                 <button
                   type="button"
                   disabled={disabled}
                   onClick={() =>
                     onUpdateConfig({
+                      mode: 'seamless_tiled_fill',
                       generationMode: 'balanced',
                       autoFunctionalRegion: true,
                       scanOptimizationEnabled: true,
                     })
                   }
                   className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    config.generationMode !== 'artistic'
+                    config.mode !== 'fitted_single_qr' && config.generationMode !== 'artistic'
                       ? 'bg-[#E6EFE8] border-[#1F4D3A] text-[#1F4D3A] ring-1 ring-[#1F4D3A] shadow-2xs font-semibold'
                       : 'bg-white border-[#E4E2D9] hover:border-[#1F4D3A]/40 text-[#16211B] hover:bg-[#FAFAF8]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-bold">Balanced (Center Code)</span>
+                    <span className="text-xs font-bold">Balanced Chamber</span>
                     <span className="text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-white border border-current">
-                      Adaptive Scan
+                      Auto Chamber
                     </span>
                   </div>
                   <p className="text-[11px] text-[#6B7468] leading-relaxed">
-                    Embeds an isolated functional QR code inside the central chamber for maximum camera decodability.
+                    Embeds an isolated functional QR code inside the central chamber with surrounding mosaic.
                   </p>
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* Fitted Single QR Custom Controls Card */}
+          {isSilhouette && config.mode === 'fitted_single_qr' && (
+            <div className="p-4 bg-[#F5F4EF] border border-[#E4E2D9] rounded-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Crosshair size={16} className="text-[#1F4D3A]" />
+                  <div>
+                    <span className="text-xs font-bold text-[#16211B] block">
+                      Fitted QR Placement & Filler Controls
+                    </span>
+                    <span className="text-[10px] text-[#6B7468]">
+                      Align the single QR code and adjust artificial module density
+                    </span>
+                  </div>
+                </div>
+
+                {/* Quick alignment buttons */}
+                <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E4E2D9]">
+                  <button
+                    type="button"
+                    title="Top Left"
+                    onClick={() => applyAlignmentPreset(0.3, 0.3)}
+                    className="w-6 h-6 rounded text-[10px] font-bold text-[#16211B] hover:bg-[#E6EFE8] flex items-center justify-center cursor-pointer"
+                  >
+                    TL
+                  </button>
+                  <button
+                    type="button"
+                    title="Center"
+                    onClick={() => applyAlignmentPreset(0.5, 0.5)}
+                    className="w-6 h-6 rounded text-[10px] font-bold text-[#1F4D3A] bg-[#E6EFE8] flex items-center justify-center cursor-pointer"
+                  >
+                    C
+                  </button>
+                  <button
+                    type="button"
+                    title="Bottom Right"
+                    onClick={() => applyAlignmentPreset(0.7, 0.7)}
+                    className="w-6 h-6 rounded text-[10px] font-bold text-[#16211B] hover:bg-[#E6EFE8] flex items-center justify-center cursor-pointer"
+                  >
+                    BR
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Horizontal Position X */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-[#16211B]">
+                      Position X: {Math.round((config.fitPositionX ?? 0.5) * 100)}%
+                    </label>
+                    <span className="text-[10px] text-[#6B7468]">Horizontal</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.10"
+                    max="0.90"
+                    step="0.02"
+                    value={config.fitPositionX ?? 0.5}
+                    onChange={(e) => onUpdateConfig({ fitPositionX: parseFloat(e.target.value) })}
+                    className="w-full accent-[#1F4D3A]"
+                  />
+                </div>
+
+                {/* Vertical Position Y */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-[#16211B]">
+                      Position Y: {Math.round((config.fitPositionY ?? 0.5) * 100)}%
+                    </label>
+                    <span className="text-[10px] text-[#6B7468]">Vertical</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.10"
+                    max="0.90"
+                    step="0.02"
+                    value={config.fitPositionY ?? 0.5}
+                    onChange={(e) => onUpdateConfig({ fitPositionY: parseFloat(e.target.value) })}
+                    className="w-full accent-[#1F4D3A]"
+                  />
+                </div>
+
+                {/* QR Scale relative to silhouette */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-[#16211B]">
+                      QR Code Scale: {Math.round((config.fitScale ?? 0.6) * 100)}%
+                    </label>
+                    <span className="text-[10px] text-[#6B7468]">Enlarge to minimize inner gap</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.25"
+                    max="0.90"
+                    step="0.05"
+                    value={config.fitScale ?? 0.6}
+                    onChange={(e) => onUpdateConfig({ fitScale: parseFloat(e.target.value) })}
+                    className="w-full accent-[#1F4D3A]"
+                  />
+                </div>
+
+                {/* Quiet Zone Gap Clearance */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-[#16211B]">
+                      QR-to-Logo Gap: {config.fitQuietZone ?? 4} mod
+                    </label>
+                    <span className="text-[10px] font-medium text-[#1F4D3A]">
+                      {(config.fitQuietZone ?? 4) === 0
+                        ? 'Seamless (0 gap)'
+                        : (config.fitQuietZone ?? 4) === 1
+                        ? 'Ultra-Tight (1 mod)'
+                        : (config.fitQuietZone ?? 4) === 2
+                        ? 'Compact (2 mod)'
+                        : 'Standard (4 mod)'}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="6"
+                    step="1"
+                    value={config.fitQuietZone ?? 4}
+                    onChange={(e) => onUpdateConfig({ fitQuietZone: parseInt(e.target.value, 10) })}
+                    className="w-full accent-[#1F4D3A]"
+                  />
+                  {/* Quick Gap Clearance Pills */}
+                  <div className="flex items-center gap-1.5 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ fitQuietZone: 0 })}
+                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md border cursor-pointer transition-colors ${
+                        (config.fitQuietZone ?? 4) === 0
+                          ? 'bg-[#1F4D3A] text-white border-[#1F4D3A]'
+                          : 'bg-white border-[#E4E2D9] text-[#16211B] hover:bg-[#F5F4EF]'
+                      }`}
+                    >
+                      Seamless (0)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ fitQuietZone: 1 })}
+                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md border cursor-pointer transition-colors ${
+                        (config.fitQuietZone ?? 4) === 1
+                          ? 'bg-[#1F4D3A] text-white border-[#1F4D3A]'
+                          : 'bg-white border-[#E4E2D9] text-[#16211B] hover:bg-[#F5F4EF]'
+                      }`}
+                    >
+                      Ultra-Tight (1)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ fitQuietZone: 2 })}
+                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md border cursor-pointer transition-colors ${
+                        (config.fitQuietZone ?? 4) === 2
+                          ? 'bg-[#1F4D3A] text-white border-[#1F4D3A]'
+                          : 'bg-white border-[#E4E2D9] text-[#16211B] hover:bg-[#F5F4EF]'
+                      }`}
+                    >
+                      Compact (2)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ fitQuietZone: 4 })}
+                      className={`px-2 py-0.5 text-[10px] font-medium rounded-md border cursor-pointer transition-colors ${
+                        (config.fitQuietZone ?? 4) === 4
+                          ? 'bg-[#1F4D3A] text-white border-[#1F4D3A]'
+                          : 'bg-white border-[#E4E2D9] text-[#16211B] hover:bg-[#F5F4EF]'
+                      }`}
+                    >
+                      Standard (4)
+                    </button>
+                  </div>
+                </div>
+
+                {/* Artificial Filler Density */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-[#16211B]">
+                      Filler Density: {Math.round((config.fillerDensity ?? 0.45) * 100)}%
+                    </label>
+                    <span className="text-[10px] text-[#6B7468]">Silhouette pixels</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.10"
+                    max="0.90"
+                    step="0.05"
+                    value={config.fillerDensity ?? 0.45}
+                    onChange={(e) => onUpdateConfig({ fillerDensity: parseFloat(e.target.value) })}
+                    className="w-full accent-[#1F4D3A]"
+                  />
+                </div>
+
+                {/* Artificial Filler Opacity */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-[#16211B]">
+                      Filler Opacity: {Math.round((config.fillerOpacity ?? 0.85) * 100)}%
+                    </label>
+                    <span className="text-[10px] text-[#6B7468]">Visual blend</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.30"
+                    max="1.00"
+                    step="0.05"
+                    value={config.fillerOpacity ?? 0.85}
+                    onChange={(e) => onUpdateConfig({ fillerOpacity: parseFloat(e.target.value) })}
+                    className="w-full accent-[#1F4D3A]"
+                  />
+                </div>
+
+                {/* Canvas Margin & Border Trimming */}
+                <div className="sm:col-span-2 pt-2 border-t border-[#E4E2D9]/70 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span className="text-xs font-semibold text-[#16211B] block">
+                      Canvas Margin & Border
+                    </span>
+                    <span className="text-[10px] text-[#6B7468]">
+                      Auto-crop excess outer canvas space to hug logo silhouette edges
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ tightBorder: false })}
+                      className={`px-2.5 py-1 text-xs font-medium rounded-lg border cursor-pointer transition-all ${
+                        !config.tightBorder
+                          ? 'bg-[#1F4D3A] text-white border-[#1F4D3A] font-semibold shadow-2xs'
+                          : 'bg-white text-[#16211B] border-[#E4E2D9] hover:bg-[#F5F4EF]'
+                      }`}
+                    >
+                      Square Standard
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ tightBorder: true })}
+                      className={`px-2.5 py-1 text-xs font-medium rounded-lg border cursor-pointer transition-all ${
+                        config.tightBorder
+                          ? 'bg-[#1F4D3A] text-white border-[#1F4D3A] font-semibold shadow-2xs'
+                          : 'bg-white text-[#16211B] border-[#E4E2D9] hover:bg-[#F5F4EF]'
+                      }`}
+                    >
+                      Compact Minimal Border
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -444,19 +883,20 @@ export const StepLogo: React.FC<StepLogoProps> = ({
           </p>
         ) : isCenter ? (
           <p>
-            Want the QR code to fill your logo's shape as repeating tiles?{' '}
+            Want the QR code to fill your logo's shape as repeating tiles or fitted QR?{' '}
             <button
               type="button"
               onClick={() =>
                 onUpdateConfig({
                   studioMode: 'shape_silhouette',
-                  generationMode: 'artistic',
+                  mode: 'fitted_single_qr',
+                  generationMode: 'balanced',
                   autoFunctionalRegion: false,
                 })
               }
               className="font-bold text-[#1F4D3A] hover:underline cursor-pointer"
             >
-              Switch to Logo Silhouette mode (Artistic) →
+              Switch to Logo Silhouette mode (Fitted QR) →
             </button>
           </p>
         ) : null}

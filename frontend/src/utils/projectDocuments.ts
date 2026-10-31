@@ -39,7 +39,7 @@ export function wizardToProjectDocument(config: QRLogoConfig, artwork: ArtworkRe
   }
   if (config.errorCorrection) settings.error_correction = config.errorCorrection;
   return { schema_version:1, content:{ type:config.contentType || 'url', data:getContentDataForSync(config) },
-    delivery:{ mode:config.isDynamic ? 'dynamic' : 'static', tier:config.dynamicTier || 'free', dynamic_slug:config.dynamicSlug },
+    delivery:{ mode:(config.useShortUrlBridge || config.isDynamic) ? 'dynamic' : 'static', tier:config.dynamicTier || 'free', dynamic_slug:config.bridgeId || config.dynamicSlug },
     render:{ treatment, settings, artwork }, export_settings:{format:config.downloadFormat,width_mm:100} };
 }
 /** Reset preview evidence before passing this patch and the restored File to the existing wizard hook. */
@@ -57,7 +57,11 @@ export function projectToWizardPatch(document: ProjectDocument, publicBaseUrl: s
   patch.downloadFormat=document.export_settings?.format || 'png';
   for (const [front,back] of Object.entries(common)) if (s[back] !== undefined) Object.assign(patch,{[front]:s[back]});
   Object.assign(patch,{ studioMode:document.render.treatment, contentType:document.content.type, contentData:structuredClone(document.content.data),
-    isDynamic:document.delivery.mode === 'dynamic', dynamicSlug:document.delivery.dynamic_slug || undefined, dynamicTier:document.delivery.tier,
+    isDynamic:document.delivery.mode === 'dynamic' && !['vcard','mecard'].includes(document.content.type),
+    useShortUrlBridge:document.delivery.mode === 'dynamic' && ['vcard','mecard'].includes(document.content.type),
+    bridgeId:document.delivery.mode === 'dynamic' && ['vcard','mecard'].includes(document.content.type) ? document.delivery.dynamic_slug || undefined : undefined,
+    bridgeShortUrl:document.delivery.mode === 'dynamic' && ['vcard','mecard'].includes(document.content.type) && document.delivery.dynamic_slug ? publicBaseUrl.replace(/\/$/,'')+'/c/'+document.delivery.dynamic_slug : undefined,
+    dynamicSlug:document.delivery.dynamic_slug || undefined, dynamicTier:document.delivery.tier,
     dynamicShortUrl:document.delivery.dynamic_slug ? publicBaseUrl.replace(/\/$/,'')+'/q/'+document.delivery.dynamic_slug : undefined,
     dynamicContentKey:JSON.stringify([document.content.type,document.content.data]), outputResolution:s.output_resolution,
     transparentBackground:s.transparent_background, errorCorrection:s.error_correction });

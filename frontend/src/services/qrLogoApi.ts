@@ -6,6 +6,7 @@ import {
   VCardContactData,
   DynamicQRItem,
   DynamicAnalyticsData,
+  MaskPreviewResponse,
 } from '../types/qrLogo';
 
 const API_BASE = ''; // Uses Vite proxy in development or relative path in production
@@ -78,6 +79,31 @@ export const qrLogoApi = {
   /**
    * Fetch recommended tile size limits from backend metadata.
    */
+  /**
+   * Preview silhouette background removal mask.
+   */
+  async previewMask(
+    logoFile: File,
+    targetColor: string = 'auto',
+    tolerance: number = 24,
+    invert: boolean = false
+  ): Promise<MaskPreviewResponse> {
+    const formData = new FormData();
+    formData.append('logo', logoFile, logoFile.name);
+    formData.append('target_color', targetColor);
+    formData.append('tolerance', String(tolerance));
+    formData.append('invert', String(invert));
+
+    const res = await fetch(`${API_BASE}/api/shape-qr/preview-mask`, {
+      method: 'POST',
+      body: formData,
+    });
+    if (!res.ok) {
+      throw new QRLogoApiError('Failed to generate mask preview', res.status);
+    }
+    return await res.json();
+  },
+
   async fetchTileLimits(payload: string, outputResolution: number): Promise<TileSizeLimits | null> {
     try {
       const params = new URLSearchParams({
@@ -200,6 +226,33 @@ export const qrLogoApi = {
     formData.append('original_color_brightness', String(config.originalColorBrightness ?? 1.0));
     formData.append('original_color_contrast', String(config.originalColorContrast ?? 1.0));
     formData.append('original_color_smoothing', String(config.originalColorSmoothing ?? 0.0));
+
+    // Fitted Single QR Controls
+    if (config.mode === 'fitted_single_qr' || config.fitPositionX !== undefined) {
+      formData.append('fit_position_x', String(config.fitPositionX ?? 0.5));
+      formData.append('fit_position_y', String(config.fitPositionY ?? 0.5));
+      formData.append('fit_scale', String(config.fitScale ?? 0.6));
+      formData.append('fit_quiet_zone', String(config.fitQuietZone ?? 4));
+      formData.append('filler_density', String(config.fillerDensity ?? 0.45));
+      formData.append('filler_opacity', String(config.fillerOpacity ?? 0.85));
+      if (config.tightBorder !== undefined) {
+        formData.append('tight_border', String(config.tightBorder));
+      }
+    }
+
+    // Background Removal Middleware
+    if (config.autoRemoveBackground !== undefined) {
+      formData.append('auto_remove_background', String(config.autoRemoveBackground));
+    }
+    if (config.removeBackgroundColor) {
+      formData.append('remove_background', config.removeBackgroundColor);
+    }
+    if (config.backgroundColorTolerance !== undefined) {
+      formData.append('background_tolerance', String(config.backgroundColorTolerance));
+    }
+    if (config.invertSilhouette !== undefined) {
+      formData.append('invert_silhouette', String(config.invertSilhouette));
+    }
 
     let response: Response;
     try {
@@ -481,6 +534,47 @@ export const qrLogoApi = {
   /**
    * Delete dynamic QR code and associated scan events.
    */
+  /**
+   * Create or update a vCard Short URL Bridge record.
+   */
+  async createOrUpdateVCardBridge(
+    payload: {
+      first_name?: string;
+      last_name?: string;
+      phone?: string;
+      email?: string;
+      company?: string;
+      job_title?: string;
+      website?: string;
+      address?: string;
+      bridge_id?: string;
+    },
+    signal?: AbortSignal
+  ): Promise<{ id: string; short_url: string; vcard: string }> {
+    const res = await fetch(`${API_BASE}/api/vcard-bridge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to create short URL bridge' }));
+      throw new QRLogoApiError(err.detail || 'Failed to create short URL bridge', res.status);
+    }
+    return res.json();
+  },
+
+  /**
+   * Fetch vCard Short URL Bridge details.
+   */
+  async getVCardBridgeDetails(id: string, signal?: AbortSignal): Promise<{ id: string; short_url: string; is_active: boolean }> {
+    const res = await fetch(`${API_BASE}/api/vcard-bridge/${id}`, { signal });
+    if (!res.ok) {
+      throw new QRLogoApiError(`Failed to fetch bridge details for '${id}'`, res.status);
+    }
+    return res.json();
+  },
+
   async deleteDynamicQR(slug: string): Promise<{ status: string; slug: string }> {
     const res = await fetch(`${API_BASE}/api/dynamic/${slug}`, {
       method: 'DELETE',

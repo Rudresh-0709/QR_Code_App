@@ -1,0 +1,246 @@
+"""Authentication, password security, session handling, and quota calculation service."""
+
+from __future__ import annotations
+
+import datetime
+import hashlib
+import secrets
+from typing import Optional, Tuple, Dict, Any
+from sqlalchemy.orm import Session
+
+from app.db.saas_models import User, UserSession
+from app.db.models import DynamicQR, ScanEvent
+
+SESSION_DURATION_DAYS = 30
+
+PLAN_QUOTAS: Dict[str, Dict[str, Any]] = {
+    "free": {
+        "title": "Free Starter",
+        "dynamic_qrs_limit": 3,
+        "monthly_scans_limit": 1000,
+        "can_export_svg": False,
+        "can_use_silhouette": False,
+        "can_use_custom_slug": False,
+        "can_use_api": False,
+    },
+    "starter": {
+        "title": "Starter Plan",
+        "dynamic_qrs_limit": 25,
+        "monthly_scans_limit": 25000,
+        "can_export_svg": True,
+        "can_use_silhouette": True,
+        "can_use_custom_slug": True,
+        "can_use_api": True,
+    },
+    "pro": {
+        "title": "Pro Studio",
+        "dynamic_qrs_limit": -1,  # Unlimited
+        "monthly_scans_limit": 100000,
+        "can_export_svg": True,
+        "can_use_silhouette": True,
+        "can_use_custom_slug": True,
+        "can_use_api": True,
+    },
+    "enterprise": {
+        "title": "Enterprise Cloud",
+        "dynamic_qrs_limit": -1,  # Unlimited
+        "monthly_scans_limit": -1,  # Unlimited
+        "can_export_svg": True,
+        "can_use_silhouette": True,
+        "can_use_custom_slug": True,
+        "can_use_api": True,
+    },
+}
+
+
+def hash_password(password: str, salt: Optional[str] = None) -> Tuple[str, str]:
+    """Hash a plaintext password using PBKDF2-HMAC-SHA256 with 100,000 iterations."""
+    if not salt:
+        salt = secrets.token_hex(16)
+    hashed = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
+        100000,
+    ).hex()
+    return hashed, salt
+
+
+def verify_password(password: str, hashed: str, salt: str) -> bool:
+    """Verify plaintext password against PBKDF2 hash using constant-time comparison."""
+    expected_hash, _ = hash_password(password, salt)
+    return secrets.compare_digest(expected_hash, hashed)
+
+
+def generate_api_key() -> str:
+    """Generate a high-entropy prefixed API key."""
+    return f"qr_live_{secrets.token_hex(20)}"
+
+
+def create_user_session(db: Session, user: User, duration_days: int = SESSION_DURATION_DAYS) -> str:
+    """Create a persistent session token for the user."""
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.datetime.utcnow() + datetime.timedelta(days=duration_days)
+    session = UserSession(token=token, user_id=user.id, expires_at=expires_at)
+    db.add(session)
+    db.commit()
+    return token
+
+
+def revoke_user_session(db: Session, token: str) -> bool:
+    """Revoke an active session token."""
+    session = db.query(UserSession).filter(UserSession.token == token).first()
+    if session:
+        db.delete(session)
+        db.commit()
+        return True
+    return False
+
+
+def get_user_by_email(db: Session, email: str) -> Optional[User]:
+    """Retrieve user by normalized email address."""
+    return db.query(User).filter(User.email == email.strip().lower()).first()
+
+
+def get_user_by_session_token(db: Session, token: str) -> Optional[User]:
+    """Look up active, non-expired user session."""
+    session = db.query(UserSession).filter(UserSession.token == token).first()
+    if session and session.is_valid():
+        return session.user
+    if session and not session.is_valid():
+        # Clean up expired session
+        db.delete(session)
+        db.commit()
+    return None
+
+
+def get_user_by_api_key(db: Session, api_key: str) -> Optional[User]:
+    """Look up user by developer API key."""
+    if not api_key:
+        return None
+    return db.query(User).filter(User.api_key == api_key).first()
+
+
+def register_user(
+    db: Session,
+    email: str,
+    password: str,
+    full_name: str = "",
+    plan_tier: str = "free",
+) -> Tuple[User, str]:
+    """Register a new user, create session token, and commit."""
+    clean_email = email.strip().lower()
+    if get_user_by_email(db, clean_email):
+        raise ValueError("An account with this email address already exists.")
+
+    hashed, salt = hash_password(password)
+    api_key = generate_api_key()
+    tier = plan_tier if plan_tier in PLAN_QUOTAS else "free"
+
+    user = User(
+        email=clean_email,
+        hashed_password=hashed,
+        salt=salt,
+        full_name=full_name.strip(),
+        plan_tier=tier,
+        api_key=api_key,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    token = create_user_session(db, user)
+    return user, token
+
+
+def authenticate_user(db: Session, email: str, password: str) -> Optional[Tuple[User, str]]:
+    """Authenticate user credentials and issue a session token upon success."""
+    clean_email = email.strip().lower()
+    user = get_user_by_email(db, clean_email)
+    if not user:
+        return None
+    if not verify_password(password, user.hashed_password, user.salt):
+        return None
+
+    token = create_user_session(db, user)
+    return user, token
+
+
+def regenerate_api_key(db: Session, user: User) -> str:
+    """Regenerate developer API key for user."""
+    new_key = generate_api_key()
+    user.api_key = new_key
+    user.updated_at = datetime.datetime.utcnow()
+    db.commit()
+    db.refresh(user)
+    return new_key
+
+
+def upgrade_user_plan(db: Session, user: User, new_tier: str) -> User:
+    """Upgrade or switch the user's subscription tier."""
+    clean_tier = new_tier.strip().lower()
+    if clean_tier not in PLAN_QUOTAS:
+        clean_tier = "pro"
+    user.plan_tier = clean_tier
+    user.updated_at = datetime.datetime.utcnow()
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def get_user_usage_stats(db: Session, user: User) -> Dict[str, Any]:
+    """Calculate current quota usage and feature limits for user."""
+    tier_config = PLAN_QUOTAS.get(user.plan_tier, PLAN_QUOTAS["free"])
+
+    # Count dynamic QRs owned by user
+    dynamic_count = db.query(DynamicQR).filter(DynamicQR.user_id == user.id).count()
+
+    # Calculate scans in the current calendar month
+    now = datetime.datetime.utcnow()
+    month_start = datetime.datetime(now.year, now.month, 1)
+    user_qr_ids = [
+        r[0] for r in db.query(DynamicQR.id).filter(DynamicQR.user_id == user.id).all()
+    ]
+    monthly_scans = 0
+    if user_qr_ids:
+        monthly_scans = (
+            db.query(ScanEvent)
+            .filter(ScanEvent.dynamic_qr_id.in_(user_qr_ids))
+            .filter(ScanEvent.scanned_at >= month_start)
+            .count()
+        )
+
+    return {
+        "plan_tier": user.plan_tier,
+        "plan_name": tier_config["title"],
+        "dynamic_qrs_count": dynamic_count,
+        "dynamic_qrs_limit": tier_config["dynamic_qrs_limit"],
+        "monthly_scans": monthly_scans,
+        "monthly_scans_limit": tier_config["monthly_scans_limit"],
+        "can_export_svg": tier_config["can_export_svg"],
+        "can_use_silhouette": tier_config["can_use_silhouette"],
+        "can_use_custom_slug": tier_config["can_use_custom_slug"],
+        "can_use_api": tier_config["can_use_api"],
+    }
+
+
+def seed_demo_user(db: Session) -> User:
+    """Ensure a demonstration account exists for instant testing."""
+    demo_email = "demo@qrstudio.com"
+    existing = get_user_by_email(db, demo_email)
+    if existing:
+        return existing
+
+    hashed, salt = hash_password("password123")
+    demo_user = User(
+        email=demo_email,
+        hashed_password=hashed,
+        salt=salt,
+        full_name="Demo Creator",
+        plan_tier="pro",
+        api_key="qr_live_demo_creator_secret_key_8899",
+    )
+    db.add(demo_user)
+    db.commit()
+    db.refresh(demo_user)
+    return demo_user

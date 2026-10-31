@@ -34,6 +34,9 @@ class MultiQRShapeGenerator:
         self.pattern_tiler = placement_engine or QRPatternTiler()
 
     def generate(self, logo: Image.Image, config: ShapeQRConfig) -> ShapeQRResult:
+        if config.mode == "fitted_single_qr":
+            from app.engine.fitted_qr import FittedQRGenerator
+            return FittedQRGenerator.generate(logo, config)
         contrast_warnings = []
         try:
             if config.color_mode == "original_image":

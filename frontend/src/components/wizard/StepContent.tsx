@@ -498,6 +498,10 @@ export const StepContent: React.FC<StepContentProps> = ({
               }
             }
             cardFormat={activeTypeId === 'mecard' ? 'mecard' : 'vcard'}
+            useShortUrlBridge={Boolean(config.useShortUrlBridge)}
+            bridgeShortUrl={config.bridgeShortUrl}
+            bridgeError={config.bridgeError}
+            onToggleShortUrlBridge={(enabled) => onUpdateConfig({ useShortUrlBridge: enabled, bridgeError: null })}
             onChange={(data, format) => {
               onUpdateConfig({ vcardData: data, contentType: format === 'mecard' ? 'mecard' : 'vcard' });
               onUpdateContent({

@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import type { QRLogoConfig, QRLogoGenerationResult, DownloadFormat, TileSizeLimits, ArtisticPreset } from '../types/qrLogo';
+import type { QRLogoConfig, QRLogoGenerationResult, DownloadFormat, TileSizeLimits, ArtisticPreset, MaskPreviewResponse } from '../types/qrLogo';
 import type { ContentDefinition, ContentValidation, ScanValidation, AsyncState, ExportMetadata } from '../types/content';
 import { qrLogoApi } from '../services/qrLogoApi';
 import { calculateSmartTileLimits } from '../utils/qrLimits';
@@ -20,6 +20,7 @@ export const DEFAULT_CONFIG: QRLogoConfig = {
   contentType: 'url',
   payload: 'https://example.com/rewards',
   payloadMode: 'url',
+  useShortUrlBridge: false,
   isDynamic: false,
   dynamicTier: 'free',
   centerLogoConfig: {
@@ -115,6 +116,17 @@ export const DEFAULT_CONFIG: QRLogoConfig = {
   originalColorBrightness: 1.0,
   originalColorContrast: 1.0,
   originalColorSmoothing: 0.0,
+  autoRemoveBackground: false,
+  removeBackgroundColor: '#FFFFFF',
+  backgroundColorTolerance: 24,
+  invertSilhouette: false,
+  fitPositionX: 0.50,
+  fitPositionY: 0.50,
+  fitScale: 0.60,
+  fitQuietZone: 4,
+  fillerDensity: 0.45,
+  fillerOpacity: 0.85,
+  tightBorder: false,
 };
 
 export interface PreviewOptions { livePreview?: boolean; previewDelayMs?: number; validationDelayMs?: number; }
@@ -136,6 +148,28 @@ export function useGenerateQRCodeLogo(options: PreviewOptions = {}) {
   const [contentValidation, setContentValidation] = useState<ContentValidation | null>(null);
   const [exportMetadata, setExportMetadata] = useState<ExportMetadata | null>(null);
   const [registry, setRegistry] = useState<ContentDefinition[]>([]);
+  const [maskPreview, setMaskPreview] = useState<MaskPreviewResponse | null>(null);
+  const [isExtractingMask, setIsExtractingMask] = useState(false);
+  const [maskExtractError, setMaskExtractError] = useState<string | null>(null);
+
+  const handlePreviewMask = useCallback(async () => {
+    if (!logoFile) return;
+    setIsExtractingMask(true);
+    setMaskExtractError(null);
+    try {
+      const resp = await qrLogoApi.previewMask(
+        logoFile,
+        config.removeBackgroundColor || 'auto',
+        config.backgroundColorTolerance ?? 24,
+        Boolean(config.invertSilhouette)
+      );
+      setMaskPreview(resp);
+    } catch (err: any) {
+      setMaskExtractError(err.message || 'Failed to extract mask preview');
+    } finally {
+      setIsExtractingMask(false);
+    }
+  }, [logoFile, config.removeBackgroundColor, config.backgroundColorTolerance, config.invertSilhouette]);
   const renderGate = useRef(new RequestGate());
   const validationGate = useRef(new RequestGate());
   const exportGate = useRef(new RequestGate());
@@ -194,6 +228,75 @@ export function useGenerateQRCodeLogo(options: PreviewOptions = {}) {
       centerLogoConfig: { ...(partial.centerLogoConfig || prev.centerLogoConfig || DEFAULT_CONFIG.centerLogoConfig!), centerStyle: 'badge' },
     }));
   }, [invalidate]);
+
+  // Auto-sync Short URL Bridge when enabled
+  const bridgeSyncKey = JSON.stringify([
+    Boolean(config.useShortUrlBridge),
+    config.contentType,
+    config.vcardData?.firstName,
+    config.vcardData?.lastName,
+    config.vcardData?.phone,
+    config.vcardData?.email,
+    config.vcardData?.company,
+    config.vcardData?.jobTitle,
+    config.vcardData?.website,
+    config.vcardData?.address,
+  ]);
+  const lastBridgeSyncKey = useRef<string>('');
+
+  useEffect(() => {
+    if (!config.useShortUrlBridge) {
+      lastBridgeSyncKey.current = '';
+      return;
+    }
+    if (bridgeSyncKey === lastBridgeSyncKey.current) return;
+
+    const data = config.vcardData;
+    const hasName = Boolean(data?.firstName?.trim() || data?.lastName?.trim());
+    const hasContact = Boolean(data?.phone?.trim() || data?.email?.trim());
+    if (!hasName || !hasContact) {
+      if (config.bridgeError !== 'Enter a name and at least one phone or email address.') {
+        updateConfig({ bridgeError: 'Enter a name and at least one phone or email address.' });
+      }
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await qrLogoApi.createOrUpdateVCardBridge({
+          first_name: data?.firstName,
+          last_name: data?.lastName,
+          phone: data?.phone,
+          email: data?.email,
+          company: data?.company,
+          job_title: data?.jobTitle,
+          website: data?.website,
+          address: data?.address,
+          bridge_id: config.bridgeId,
+        }, controller.signal);
+        if (!controller.signal.aborted) {
+          lastBridgeSyncKey.current = bridgeSyncKey;
+          updateConfig({
+            bridgeId: res.id,
+            bridgeShortUrl: res.short_url,
+            bridgeError: null,
+          });
+        }
+      } catch (err: any) {
+        if (!controller.signal.aborted) {
+          updateConfig({
+            bridgeError: err?.message || 'Failed to generate short link.',
+          });
+        }
+      }
+    }, 200);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [bridgeSyncKey, config.useShortUrlBridge, config.bridgeId, config.vcardData, config.bridgeError, updateConfig]);
   const setLogoFile = useCallback((file: File | null) => { sampleGate.current.invalidate(); invalidate(); setLogoFileState(file); }, [invalidate]);
   const applyPreset = useCallback((preset: ArtisticPreset) => updateConfig(preset.settings), [updateConfig]);
   const selectContentType = useCallback((id: string) => {
@@ -234,7 +337,10 @@ export function useGenerateQRCodeLogo(options: PreviewOptions = {}) {
       setContentValidation(checked);
       if (!checked.valid || !checked.payload) throw new Error(Object.entries(checked.field_errors).map(([field, message]) => `${field}: ${message}`).join('; '));
       if (needsDynamicSave) throw new Error('Save the dynamic destination explicitly before previewing its tracking URL.');
-      const payload = config.isDynamic ? config.dynamicShortUrl! : checked.payload;
+      if (config.useShortUrlBridge && !config.bridgeShortUrl) {
+        throw new Error(config.bridgeError || 'Please complete contact details to generate short link.');
+      }
+      const payload = config.useShortUrlBridge ? config.bridgeShortUrl! : (config.isDynamic ? config.dynamicShortUrl! : checked.payload);
       let data: QRLogoGenerationResult;
       if (config.studioMode === 'shape_silhouette') {
         data = await qrLogoApi.generate(logoFile!, { ...config, payload, payloadMode: 'url', skipScanValidation: true }, request.signal);
@@ -334,6 +440,11 @@ export function useGenerateQRCodeLogo(options: PreviewOptions = {}) {
     requestedSettings: result?.report.requested_settings, appliedSettings: result?.report.applied_settings,
     adjustmentMessages: result?.report.reported_adjustments || [],
     resetResult: () => { invalidate(); setResult(null); setLastGeneratedKey(null); setRenderState('idle'); },
-    resetAll: () => { sampleGate.current.invalidate(); invalidate(); setConfig(DEFAULT_CONFIG); setLogoFileState(null); setResult(null); setLastGeneratedKey(null); setRenderState('idle'); },
+    maskPreview,
+    isExtractingMask,
+    maskExtractError,
+    handlePreviewMask,
+    clearMaskPreview: () => setMaskPreview(null),
+    resetAll: () => { sampleGate.current.invalidate(); invalidate(); setConfig(DEFAULT_CONFIG); setLogoFileState(null); setResult(null); setLastGeneratedKey(null); setRenderState('idle'); setMaskPreview(null); },
   };
 }

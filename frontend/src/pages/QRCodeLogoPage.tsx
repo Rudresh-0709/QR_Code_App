@@ -21,7 +21,23 @@ import type { DynamicQRItem } from '../types/qrLogo';
 import { InteractiveGridBackground } from '../components/InteractiveGridBackground';
 
 
-export const QRCodeLogoPage: React.FC = () => {
+interface QRCodeLogoPageProps {
+  hideHeader?: boolean;
+  onNavigate?: (view: any) => void;
+  isTemplatesOpenProp?: boolean;
+  onCloseTemplates?: () => void;
+  isHelpOpenProp?: boolean;
+  onCloseHelp?: () => void;
+}
+
+export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
+  hideHeader = false,
+  onNavigate,
+  isTemplatesOpenProp,
+  onCloseTemplates,
+  isHelpOpenProp,
+  onCloseHelp,
+}) => {
   const {
     logoFile,
     logoPreviewUrl,
@@ -46,6 +62,11 @@ export const QRCodeLogoPage: React.FC = () => {
     exportState,
     contentValidation,
     validation,
+    maskPreview,
+    isExtractingMask,
+    maskExtractError,
+    handlePreviewMask,
+    clearMaskPreview,
   } = useGenerateQRCodeLogo({
     livePreview: true,
     previewDelayMs: 350,
@@ -64,6 +85,18 @@ export const QRCodeLogoPage: React.FC = () => {
   const [isDynamicManagerOpen, setIsDynamicManagerOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
+
+  const activeHelpOpen = isHelpOpenProp !== undefined ? isHelpOpenProp : isHelpOpen;
+  const handleCloseHelp = () => {
+    setIsHelpOpen(false);
+    if (onCloseHelp) onCloseHelp();
+  };
+
+  const activeTemplatesOpen = isTemplatesOpenProp !== undefined ? isTemplatesOpenProp : isTemplatesOpen;
+  const handleCloseTemplates = () => {
+    setIsTemplatesOpen(false);
+    if (onCloseTemplates) onCloseTemplates();
+  };
 
   // Handle Dynamic QR selection
   const handleSelectDynamicQR = (item: DynamicQRItem) => {
@@ -177,7 +210,8 @@ export const QRCodeLogoPage: React.FC = () => {
 
       {/* Main Container */}
       <div className="relative z-10 flex flex-col flex-1">
-        {/* Navigation Header (Clean, unboxed layout matching reference) */}
+        {/* Navigation Header */}
+        {!hideHeader && (
         <header className="w-full py-4 sm:py-5">
           <div className="max-w-[1180px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
             {/* Brand Logo & Name */}
@@ -259,7 +293,13 @@ export const QRCodeLogoPage: React.FC = () => {
               {/* My Account */}
               <button
                 type="button"
-                onClick={() => setIsAccountOpen(true)}
+                onClick={() => {
+                  if (onNavigate) {
+                    onNavigate('account');
+                  } else {
+                    setIsAccountOpen(true);
+                  }
+                }}
                 className="text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] transition-colors cursor-pointer hidden md:inline-block"
               >
                 My Account
@@ -267,6 +307,7 @@ export const QRCodeLogoPage: React.FC = () => {
             </div>
           </div>
         </header>
+        )}
 
         {/* Main Content Area */}
         <main className="w-full max-w-[1180px] mx-auto px-4 sm:px-6 flex-1 flex flex-col pb-10">
@@ -341,9 +382,14 @@ export const QRCodeLogoPage: React.FC = () => {
                       logoFile={logoFile}
                       logoPreviewUrl={logoPreviewUrl}
                       logoDimensions={logoDimensions}
+                      maskPreview={maskPreview}
+                      isExtractingMask={isExtractingMask}
+                      maskExtractError={maskExtractError}
                       onLogoFileSelect={setLogoFile}
                       onLoadSampleLogo={loadSampleLogo}
                       onUpdateConfig={updateConfig}
+                      onPreviewMask={handlePreviewMask}
+                      onClearMaskPreview={clearMaskPreview}
                     />
                   )}
 
@@ -472,12 +518,12 @@ export const QRCodeLogoPage: React.FC = () => {
       />
 
       {/* Templates Modal */}
-      {isTemplatesOpen && (
+      {activeTemplatesOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16211B]/40 backdrop-blur-xs">
           <div className="bg-white border border-[#E4E2D9] rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-elevated relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
             <button
               type="button"
-              onClick={() => setIsTemplatesOpen(false)}
+              onClick={handleCloseTemplates}
               className="absolute top-4 right-4 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#6B7468] hover:text-[#16211B] hover:bg-[#F5F4EF] transition-colors cursor-pointer"
               aria-label="Close dialog"
             >
@@ -544,7 +590,7 @@ export const QRCodeLogoPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     tmpl.apply();
-                    setIsTemplatesOpen(false);
+                    handleCloseTemplates();
                   }}
                   className="p-4 rounded-2xl border border-[#E4E2D9] text-left hover:border-[#1F4D3A] hover:bg-[#F5F4EF] transition-all cursor-pointer"
                 >
@@ -609,12 +655,12 @@ export const QRCodeLogoPage: React.FC = () => {
       )}
 
       {/* "How it works" Modal */}
-      {isHelpOpen && (
+      {activeHelpOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16211B]/40 backdrop-blur-xs">
           <div className="bg-white border border-[#E4E2D9] rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-elevated relative animate-in fade-in zoom-in-95 duration-150">
             <button
               type="button"
-              onClick={() => setIsHelpOpen(false)}
+              onClick={handleCloseHelp}
               className="absolute top-4 right-4 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#6B7468] hover:text-[#16211B] hover:bg-[#F5F4EF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1F4D3A] cursor-pointer"
               aria-label="Close dialog"
             >
@@ -680,7 +726,7 @@ export const QRCodeLogoPage: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => setIsHelpOpen(false)}
+              onClick={handleCloseHelp}
               className="mt-6 w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-[#1F4D3A] text-white hover:bg-[#16382B] shadow-xs transition-all cursor-pointer"
             >
               Got it, let's build!

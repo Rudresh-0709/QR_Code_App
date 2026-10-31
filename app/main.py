@@ -7,9 +7,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.staticfiles import StaticFiles
 
 from app.api.routes import router
+from app.api.auth_routes import router as auth_router
 from app.api.center_logo_routes import router as center_logo_router
 from app.api.redirect_routes import router as redirect_router
 from app.api.dynamic_routes import router as dynamic_router
+from app.api.vcard_bridge_routes import router as vcard_bridge_router
 from app.db.database import init_db
 
 
@@ -43,6 +45,7 @@ app.add_middleware(
 )
 
 # Register Core API Routers
+app.include_router(auth_router)
 app.include_router(router)
 app.include_router(center_logo_router)
 from app.api.studio_routes import router as studio_router
@@ -55,6 +58,7 @@ from app.api.bulk_routes import router as bulk_router
 app.include_router(bulk_router)
 app.include_router(dynamic_router)
 app.include_router(redirect_router)
+app.include_router(vcard_bridge_router)
 
 try:
     from app.multi_qr_shape.api import router as shape_router, multi_router

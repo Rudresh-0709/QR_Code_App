@@ -54,6 +54,7 @@ def get_db():
 def init_db():
     """Initialize database tables and ensure schema is up-to-date."""
     from app.db import models  # noqa: F401
+    from app.db import saas_models  # noqa: F401
     Base.metadata.create_all(bind=engine)
 
     if DATABASE_URL.startswith("sqlite"):
@@ -65,6 +66,18 @@ def init_db():
                     conn.exec_driver_sql("ALTER TABLE dynamic_qrs ADD COLUMN content_type VARCHAR(30) DEFAULT 'url'")
                 if "content_data" not in col_names:
                     conn.exec_driver_sql("ALTER TABLE dynamic_qrs ADD COLUMN content_data TEXT")
+                if "user_id" not in col_names:
+                    conn.exec_driver_sql("ALTER TABLE dynamic_qrs ADD COLUMN user_id VARCHAR(32) REFERENCES users(id)")
                 conn.commit()
             except Exception as e:
                 print(f"[DB Schema Check Notice]: {e}")
+
+    # Seed default demo account for testing
+    from app.services.auth_service import seed_demo_user
+    db = SessionLocal()
+    try:
+        seed_demo_user(db)
+    except Exception as e:
+        print(f"[Demo Account Seed Notice]: {e}")
+    finally:
+        db.close()

@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   User,
   Phone,
@@ -13,6 +13,11 @@ import {
   Contact,
   CheckCircle2,
   Zap,
+  Link2,
+  Copy,
+  Check,
+  ExternalLink,
+  AlertCircle,
 } from 'lucide-react';
 import { VCardContactData } from '../types/qrLogo';
 import { SAMPLE_VCARD, parseVCardString } from '../utils/vcard';
@@ -20,6 +25,11 @@ import { SAMPLE_VCARD, parseVCardString } from '../utils/vcard';
 interface VCardFormProps {
   vcardData: VCardContactData;
   cardFormat?: 'vcard' | 'mecard';
+  useShortUrlBridge?: boolean;
+  bridgeShortUrl?: string;
+  bridgeLoading?: boolean;
+  bridgeError?: string | null;
+  onToggleShortUrlBridge?: (enabled: boolean) => void;
   onChange: (updated: VCardContactData, format?: 'vcard' | 'mecard') => void;
   disabled?: boolean;
 }
@@ -27,10 +37,24 @@ interface VCardFormProps {
 export const VCardForm: React.FC<VCardFormProps> = ({
   vcardData,
   cardFormat = 'vcard',
+  useShortUrlBridge = false,
+  bridgeShortUrl,
+  bridgeLoading = false,
+  bridgeError = null,
+  onToggleShortUrlBridge,
   onChange,
   disabled = false,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyShortUrl = () => {
+    if (bridgeShortUrl) {
+      navigator.clipboard.writeText(bridgeShortUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
 
   const handleFieldChange = (field: keyof VCardContactData, value: string) => {
     onChange({
@@ -98,6 +122,116 @@ export const VCardForm: React.FC<VCardFormProps> = ({
 
   return (
     <div className="vcard-form-container space-y-3.5 pt-1">
+      {/* Short URL Bridge Toggle Card */}
+      <div className="p-3.5 rounded-2xl bg-[#FAFAF8] border border-[#E4E2D9] shadow-2xs space-y-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+              useShortUrlBridge ? 'bg-[#1F4D3A] text-white' : 'bg-white border border-[#E4E2D9] text-[#6B7468]'
+            }`}>
+              <Link2 size={15} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <label htmlFor="short-url-bridge-toggle" className="text-xs font-bold text-[#16211B] cursor-pointer">
+                  Use Short URL Bridge
+                </label>
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#E6EFE8] text-[#1F4D3A] border border-[#1F4D3A]/20">
+                  Simpler QR
+                </span>
+              </div>
+              <p className="text-[11px] text-[#6B7468] leading-tight mt-0.5">
+                Generate a simpler QR code using a short link instead of embedding all contact details.
+              </p>
+            </div>
+          </div>
+
+          {/* Toggle Switch */}
+          <button
+            id="short-url-bridge-toggle"
+            type="button"
+            role="switch"
+            aria-checked={Boolean(useShortUrlBridge)}
+            disabled={disabled}
+            onClick={() => onToggleShortUrlBridge?.(!useShortUrlBridge)}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#1F4D3A]/30 ${
+              useShortUrlBridge ? 'bg-[#1F4D3A]' : 'bg-[#D1D5DB]'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                useShortUrlBridge ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Active Bridge Information & Short URL Display */}
+        {useShortUrlBridge && (
+          <div className="pt-2 border-t border-[#E4E2D9]/70 space-y-2">
+            <div className="text-[11px] text-[#6B7468] flex items-center gap-1.5">
+              <Sparkles size={13} className="text-[#1F4D3A] shrink-0" />
+              <span>Your QR will contain a short link. Internet access is required to open the contact.</span>
+            </div>
+
+            {bridgeLoading && (
+              <div className="text-xs text-[#1F4D3A] flex items-center gap-2 py-1">
+                <div className="w-3.5 h-3.5 border-2 border-[#1F4D3A] border-t-transparent rounded-full animate-spin" />
+                <span>Generating compact short link...</span>
+              </div>
+            )}
+
+            {bridgeError && (
+              <div className="p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                <span>{bridgeError}</span>
+              </div>
+            )}
+
+            {bridgeShortUrl && !bridgeLoading && (
+              <div className="p-2.5 rounded-xl bg-white border border-[#E4E2D9] flex items-center justify-between gap-2 shadow-2xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Globe size={14} className="text-[#1F4D3A] shrink-0" />
+                  <span className="font-mono text-xs text-[#16211B] truncate select-all">
+                    {bridgeShortUrl}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCopyShortUrl}
+                    className="text-xs px-2.5 py-1 rounded-lg border border-[#E4E2D9] hover:border-[#1F4D3A]/40 bg-[#FAFAF8] hover:bg-white text-[#16211B] font-semibold flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+                    title="Copy short link to clipboard"
+                  >
+                    {copied ? (
+                      <>
+                        <Check size={12} className="text-[#1F4D3A]" />
+                        <span className="text-[#1F4D3A]">Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={12} className="text-[#6B7468]" />
+                        <span>Copy Link</span>
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={bridgeShortUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-1 text-[#6B7468] hover:text-[#1F4D3A] transition-colors"
+                    title="Test contact download in new tab"
+                  >
+                    <ExternalLink size={13} />
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
       {/* Format Selection & Fast Scan Tip */}
       <div className="flex items-center justify-between gap-2 p-1.5 rounded-xl bg-[#FAFAF8] border border-[#E4E2D9]">
         <div className="flex items-center gap-1.5">

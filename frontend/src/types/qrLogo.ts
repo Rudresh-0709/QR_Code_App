@@ -1,4 +1,4 @@
-export type FillMode = 'seamless_tiled_fill' | 'seamless_staggered_fill' | 'scaled_density_variants';
+export type FillMode = 'seamless_tiled_fill' | 'seamless_staggered_fill' | 'scaled_density_variants' | 'fitted_single_qr';
 export type GenerationMode = 'artistic' | 'balanced' | 'scan_priority';
 export type RegionColorMode = 'vertical_gradient' | 'upper_lower';
 export type ModuleStyle = 'rounded' | 'square';
@@ -240,6 +240,12 @@ export interface QRLogoConfig {
   dynamicShortUrl?: string;
   dynamicContentKey?: string;
   dynamicScans?: number;
+
+  // Short URL Bridge for vCard
+  useShortUrlBridge?: boolean;
+  bridgeId?: string;
+  bridgeShortUrl?: string;
+  bridgeError?: string | null;
   wifiData?: WiFiData;
   whatsappData?: WhatsAppData;
   emailData?: EmailData;
@@ -249,6 +255,29 @@ export interface QRLogoConfig {
   eyeBallColor?: string;
   centerLogoConfig?: CenterLogoConfig;
   ctaFrameConfig?: CTAFrameConfig;
+
+  // Background Removal Middleware
+  autoRemoveBackground?: boolean;
+  removeBackgroundColor?: string;
+  backgroundColorTolerance?: number;
+  invertSilhouette?: boolean;
+
+  // Fitted Single QR Controls
+  fitPositionX?: number;
+  fitPositionY?: number;
+  fitScale?: number;
+  fitQuietZone?: number;
+  fillerDensity?: number;
+  fillerOpacity?: number;
+  tightBorder?: boolean;
+}
+
+export interface MaskPreviewResponse {
+  success: boolean;
+  detected_bg_color: string;
+  detected_bg_rgb: [number, number, number];
+  coverage_percent: number;
+  cleaned_image_base64: string;
 }
 
 export interface TileSizeLimits {

@@ -26,12 +26,14 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSelectDynamicQR?: (qr: DynamicQRItem) => void;
+  inline?: boolean;
 }
 
 export const DynamicQRManager: React.FC<Props> = ({
   isOpen,
   onClose,
   onSelectDynamicQR,
+  inline = false,
 }) => {
   const [qrs, setQrs] = useState<DynamicQRItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -173,9 +175,10 @@ export const DynamicQRManager: React.FC<Props> = ({
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16211B]/40 backdrop-blur-xs animate-fade-in">
-      <div className="bg-white border border-[#E4E2D9] rounded-[28px] w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+  const modalBody = (
+    <div className={`bg-white border border-[#E4E2D9] rounded-[28px] w-full flex flex-col overflow-hidden ${
+      inline ? 'shadow-sm' : 'max-w-4xl max-h-[90vh] shadow-2xl'
+    }`}>
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-[#E4E2D9] bg-white">
           <div className="flex items-center gap-3">
@@ -731,6 +734,15 @@ export const DynamicQRManager: React.FC<Props> = ({
           </div>
         )}
       </div>
+  );
+
+  if (inline) {
+    return modalBody;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16211B]/40 backdrop-blur-xs animate-fade-in">
+      {modalBody}
     </div>
   );
 };

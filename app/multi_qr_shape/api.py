@@ -13,6 +13,9 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 from PIL import Image
+import numpy as np
+
+from app.services.bg_removal import remove_background, auto_detect_background_color
 
 from .generator import MultiQRShapeGenerator, PayloadTooLargeError
 from .models import ShapeQRConfig
@@ -113,6 +116,52 @@ def get_sample_vcard():
     }
 
 
+
+@router.post("/preview-mask")
+@multi_router.post("/preview-mask")
+def preview_mask(
+    logo: UploadFile = File(..., description="Silhouette or logo image file"),
+    target_color: Optional[str] = Form("auto", description="Target background color to remove ('auto' or hex)"),
+    tolerance: int = Form(24, description="Color Euclidean distance tolerance"),
+    invert: bool = Form(False, description="Invert mask foreground/background"),
+):
+    """Preview extracted transparent silhouette and boolean mask before generating QR."""
+    logo_bytes = logo.file.read()
+    if not logo_bytes:
+        raise HTTPException(status_code=400, detail="The uploaded logo file is empty.")
+    try:
+        pil_logo = Image.open(io.BytesIO(logo_bytes)).convert("RGBA")
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to read image file: {str(e)}")
+
+    try:
+        detected_bg = auto_detect_background_color(pil_logo)
+        cleaned_logo, mask = remove_background(
+            pil_logo,
+            target_color=target_color,
+            tolerance=tolerance,
+            invert=invert,
+        )
+
+        buf = io.BytesIO()
+        cleaned_logo.save(buf, format="PNG")
+        b64_clean = base64.b64encode(buf.getvalue()).decode("ascii")
+
+        coverage_pct = round(100.0 * float(np.mean(mask)), 2)
+
+        return JSONResponse(
+            content={
+                "success": True,
+                "detected_bg_color": f"#{detected_bg[0]:02x}{detected_bg[1]:02x}{detected_bg[2]:02x}",
+                "detected_bg_rgb": detected_bg,
+                "coverage_percent": coverage_pct,
+                "cleaned_image_base64": f"data:image/png;base64,{b64_clean}",
+            }
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Mask extraction failed: {str(exc)}")
+
+
 @router.post("/generate")
 @multi_router.post("/generate")
 async def generate_shape_qr(
@@ -174,6 +223,15 @@ async def generate_shape_qr(
     error_correction: Optional[str] = Form(None, description="Error correction level: 'L', 'M', 'Q', 'H'. Defaults to 'M' for vCard/dense payloads and 'H' for short URLs"),
     module_spacing: float = Form(0.0, description="Space between individual QR code module squares (0.0 to 5.0 px)"),
     tile_spacing: int = Form(0, description="Space between repeated QR code tiles (0 to 20 px)"),
+    fit_position_x: float = Form(0.50, description="Horizontal center position (0.0 to 1.0) for fitted single QR"),
+    fit_position_y: float = Form(0.50, description="Vertical center position (0.0 to 1.0) for fitted single QR"),
+    fit_scale: float = Form(0.60, description="Scale ratio (0.1 to 1.0) for fitted single QR relative to silhouette"),
+    fit_quiet_zone: int = Form(4, description="Quiet zone margin modules (0 to 8)"),
+    filler_density: float = Form(0.45, description="Artificial module fill density in remaining silhouette (0.0 to 1.0)"),
+    filler_opacity: float = Form(0.85, description="Artificial filler module opacity (0.1 to 1.0)"),
+    auto_remove_background: bool = Form(False, description="Enable automatic background removal middleware"),
+    invert_silhouette: bool = Form(False, description="Invert silhouette foreground/background"),
+    tight_border: bool = Form(False, description="Auto-crop excess canvas borders around logo"),
     format: str = Query("json", description="'json' for base64 JSON payload with metrics and debug image, or 'png' for direct image file"),
 ):
     """Generate a custom silhouette QR logo filled with repeating QR tiles."""
@@ -277,6 +335,15 @@ async def generate_shape_qr(
             scan_optimization_enabled=scan_optimization_enabled,
             auto_functional_region=auto_functional_region,
             skip_scan_validation=skip_scan_validation,
+            fit_position_x=fit_position_x,
+            fit_position_y=fit_position_y,
+            fit_scale=fit_scale,
+            fit_quiet_zone=fit_quiet_zone,
+            filler_density=filler_density,
+            filler_opacity=filler_opacity,
+            auto_remove_background=auto_remove_background,
+            invert_silhouette=invert_silhouette,
+            tight_border=tight_border,
         )
 
         generator = MultiQRShapeGenerator()

@@ -70,6 +70,9 @@ export function getContentDataForSync(config: QRLogoConfig): import("../types/co
 }
 
 export function getEffectivePayload(config: QRLogoConfig): string {
+  if (config.useShortUrlBridge) {
+    return config.bridgeShortUrl || '';
+  }
   if (config.isDynamic && config.dynamicShortUrl) {
     return config.dynamicShortUrl;
   }
