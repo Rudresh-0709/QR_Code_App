@@ -85,6 +85,7 @@ def normalize_contact_data(data: Dict[str, Any]) -> Dict[str, str]:
         "job_title": "job_title",
         "website": "website",
         "address": "address",
+        "photo_url": "photo_url",
     }
     normalized: Dict[str, str] = {
         "first_name": "",
@@ -95,6 +96,7 @@ def normalize_contact_data(data: Dict[str, Any]) -> Dict[str, str]:
         "job_title": "",
         "website": "",
         "address": "",
+        "photo_url": "",
     }
     if not isinstance(data, dict):
         return normalized
@@ -135,6 +137,7 @@ def validate_bridge_contact(data: Dict[str, Any]) -> Dict[str, str]:
         "job_title": 120,
         "website": 255,
         "address": 500,
+        "photo_url": 2048,
     }
     for field, max_len in limits.items():
         val = contact[field]
@@ -404,6 +407,7 @@ def render_bridge_contact_page_html(
     email = contact.get("email", "")
     website = contact.get("website", "")
     address = contact.get("address", "")
+    photo_url = contact.get("photo_url", "")
 
     full_name = f"{first_name} {last_name}".strip()
     if not full_name:
@@ -429,6 +433,12 @@ def render_bridge_contact_page_html(
     safe_full_name = html.escape(full_name)
     safe_subtitle = html.escape(subtitle)
     safe_initials = html.escape(initials)
+    try:
+        photo = urllib.parse.urlsplit(photo_url)
+        valid_photo = photo.scheme == 'https' and bool(photo.hostname)
+    except ValueError:
+        valid_photo = False
+    avatar = f'<img src="{html.escape(photo_url, quote=True)}" alt="" style="width:100%;height:100%;object-fit:cover">' if valid_photo else safe_initials
 
     # Safe filename for .vcf download
     safe_file_slug = re.sub(r"[^A-Za-z0-9_-]", "_", full_name).strip("_")
@@ -455,6 +465,9 @@ def render_bridge_contact_page_html(
             f'<svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>'
             f'</a>'
         )
+        whatsapp_digits = re.sub(r'\D', '', phone)
+        if phone.strip().startswith('+') and 8 <= len(whatsapp_digits) <= 15:
+            quick_btns.append(f'<a href="https://wa.me/{whatsapp_digits}" target="_blank" rel="noopener noreferrer" class="quick-btn" title="WhatsApp" aria-label="Chat on WhatsApp">WA</a>')
     if email:
         safe_email = html.escape(email)
         quick_btns.append(
@@ -779,7 +792,7 @@ def render_bridge_contact_page_html(
   <div class="card-wrap">
     <div class="contact-card">
       <div class="card-header">
-        <div class="avatar">{safe_initials}</div>
+        <div class="avatar">{avatar}</div>
         <h1 class="contact-name">{safe_full_name}</h1>
         {f'<div class="contact-subtitle">{safe_subtitle}</div>' if safe_subtitle else ''}
       </div>

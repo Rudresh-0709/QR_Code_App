@@ -19,6 +19,10 @@ from app.services.auth_service import (
     seed_demo_user,
     PLAN_QUOTAS,
 )
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
@@ -26,8 +30,13 @@ def setup_db():
     init_db()
     db = SessionLocal()
     try:
+        from app.db.saas_models import OrganizationMember, OrganizationInvite, Organization
         db.query(UserSession).delete()
         db.query(DynamicQR).delete()
+        db.query(OrganizationMember).delete()
+        db.query(OrganizationInvite).delete()
+        db.query(User).update({User.organization_id: None})
+        db.query(Organization).delete()
         db.query(User).delete()
         db.commit()
     finally:
@@ -147,5 +156,45 @@ def test_seed_demo_user():
         assert demo.email == "demo@qrstudio.com"
         assert demo.plan_tier == "pro"
         assert verify_password("password123", demo.hashed_password, demo.salt) is True
+    finally:
+        db.close()
+
+
+def test_dynamic_qr_list_requires_auth_and_isolates_users():
+    db = SessionLocal()
+    try:
+        user_a, token_a = register_user(db, "alice@example.com", "password123")
+        user_b, token_b = register_user(db, "bob@example.com", "password123")
+
+        qr_a = DynamicQR(slug="alice-slug", user_id=user_a.id, destination_url="https://alice.com", tier="free")
+        qr_b = DynamicQR(slug="bob-slug", user_id=user_b.id, destination_url="https://bob.com", tier="free")
+        qr_unassigned = DynamicQR(slug="unassigned-slug", user_id=None, destination_url="https://anon.com", tier="free")
+
+        db.add_all([qr_a, qr_b, qr_unassigned])
+        db.commit()
+
+        # 1. Unauthenticated request should see NO data
+        resp_unauth = client.get("/api/dynamic/list")
+        assert resp_unauth.status_code == 200
+        assert resp_unauth.json() == []
+
+        # 2. Alice sees only her QR
+        resp_alice = client.get("/api/dynamic/list", headers={"Authorization": f"Bearer {token_a}"})
+        assert resp_alice.status_code == 200
+        slugs_alice = [q["slug"] for q in resp_alice.json()]
+        assert "alice-slug" in slugs_alice
+        assert "bob-slug" not in slugs_alice
+        assert "unassigned-slug" not in slugs_alice
+
+        # 3. Bob cannot access Alice's QR analytics
+        resp_analytics = client.get("/api/dynamic/alice-slug/analytics", headers={"Authorization": f"Bearer {token_b}"})
+        assert resp_analytics.status_code == 403
+
+        # 4. Unauthenticated user cannot access Alice's QR analytics
+        resp_anon_analytics = client.get("/api/dynamic/alice-slug/analytics")
+        assert resp_anon_analytics.status_code == 403
+        assert client.get('/api/dynamic/alice-slug').status_code == 403
+        assert client.get('/api/dynamic/alice-slug', headers={'Authorization': f'Bearer {token_b}'}).status_code == 403
+        assert client.get('/api/dynamic/alice-slug', headers={'Authorization': f'Bearer {token_a}'}).status_code == 200
     finally:
         db.close()

@@ -18,7 +18,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
-  login: (credentials: LoginPayload) => Promise<void>;
+  login: (credentials: LoginPayload) => Promise<User>;
   register: (payload: RegisterPayload) => Promise<RegisterResponse>;
   verifyToken: (token: string) => Promise<AuthResponse>;
   resendVerification: (email: string) => Promise<ResendVerificationResponse>;
@@ -69,7 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     refreshUser();
   }, [refreshUser]);
 
-  const login = async (credentials: LoginPayload) => {
+  const login = async (credentials: LoginPayload): Promise<User> => {
     setError(null);
     setIsLoading(true);
     try {
@@ -77,6 +77,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(res.user);
       setUsage(res.usage);
       setToken(res.token);
+      return res.user;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Login failed.';
       setError(msg);

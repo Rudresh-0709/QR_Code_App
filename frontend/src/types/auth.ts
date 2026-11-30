@@ -8,7 +8,10 @@ export interface User {
   id: string;
   email: string;
   full_name: string;
+  account_type?: 'individual' | 'enterprise';
   plan_tier: PlanTier;
+  organization_id?: string | null;
+  org_role?: 'owner' | 'admin' | 'member' | null;
   api_key: string;
   is_verified?: boolean;
   created_at?: string;
@@ -18,6 +21,17 @@ export interface User {
 export interface UsageStats {
   plan_tier: PlanTier;
   plan_name: string;
+  account_type?: 'individual' | 'enterprise';
+  organization?: {
+    id: string;
+    name: string;
+    slug: string;
+    role: string;
+  } | null;
+  individual_qr_limit?: number | null;
+  org_total_qrs_count?: number | null;
+  org_total_qrs_quota?: number | null;
+  org_total_qrs_left?: number | null;
   dynamic_qrs_count: number;
   dynamic_qrs_limit: number; // -1 denotes unlimited
   monthly_scans: number;
@@ -62,6 +76,9 @@ export interface RegisterPayload {
   password: string;
   full_name?: string;
   plan_tier?: PlanTier;
+  account_type?: 'individual' | 'enterprise';
+  organization_name?: string;
+  invite_code?: string;
 }
 
 export interface LoginPayload {

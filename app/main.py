@@ -1,23 +1,38 @@
 """Main FastAPI application entrypoint."""
 
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.staticfiles import StaticFiles
 
+from app.api.rate_limit import RateLimitMiddleware
 from app.api.routes import router
 from app.api.auth_routes import router as auth_router
+from app.api.org_routes import router as org_router
+from app.api.card_print_routes import router as card_print_router
 from app.api.center_logo_routes import router as center_logo_router
 from app.api.redirect_routes import router as redirect_router
 from app.api.dynamic_routes import router as dynamic_router
 from app.api.vcard_bridge_routes import router as vcard_bridge_router
 from app.db.database import init_db
 
+DEFAULT_DEV_ORIGINS = (
+    "http://localhost:5173,http://127.0.0.1:5173,"
+    "http://localhost:8000,http://127.0.0.1:8000"
+)
+
+
+def cors_origins() -> list[str]:
+    """Explicit browser origins; a wildcard is incompatible with credentials."""
+    raw = os.getenv("CORS_ORIGINS", DEFAULT_DEV_ORIGINS)
+    return [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Initialize SQLite database tables on startup
+    # Create tables, then apply additive schema updates for either backend.
     init_db()
     from app.db.phase3_migrations import upgrade
     upgrade()
@@ -35,10 +50,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Enable CORS for frontend integration
+# Added first so CORS stays outermost and 429 responses still carry CORS headers.
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -46,6 +62,8 @@ app.add_middleware(
 
 # Register Core API Routers
 app.include_router(auth_router)
+app.include_router(org_router)
+app.include_router(card_print_router)
 app.include_router(router)
 app.include_router(center_logo_router)
 from app.api.studio_routes import router as studio_router

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppView } from './AppHeader';
+import { API_BASE } from '../../config';
 
 interface AppFooterProps {
   onNavigate: (view: AppView) => void;
@@ -12,18 +13,29 @@ export const AppFooter: React.FC<AppFooterProps> = ({ onNavigate, onOpenHelp }) 
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6">
         <div className="flex flex-col md:flex-row items-center justify-between gap-6">
           {/* Brand & Mission */}
-          <div className="flex items-center gap-3">
-            <div className="w-6 h-6 rounded-lg bg-[#1F4D3A] text-white flex items-center justify-center font-bold text-xs">
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="flex items-center gap-3 text-left cursor-pointer group"
+          >
+            <div className="w-6 h-6 rounded-lg bg-[#1F4D3A] group-hover:bg-[#16382B] text-white flex items-center justify-center font-bold text-xs transition-colors">
               QR
             </div>
             <div>
-              <span className="font-extrabold text-sm text-[#16211B] tracking-tight">QRStudio</span>
+              <span className="font-extrabold text-sm text-[#16211B] tracking-tight group-hover:text-[#1F4D3A] transition-colors">QRStudio</span>
               <p className="text-[11px] text-[#6B7468]">Enterprise-grade QR codes with personality & deep tracking.</p>
             </div>
-          </div>
+          </button>
 
           {/* Quick Nav Links */}
           <div className="flex flex-wrap items-center justify-center gap-6 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="text-[#6B7468] hover:text-[#16211B] transition-colors cursor-pointer"
+            >
+              Home
+            </button>
             <button
               type="button"
               onClick={() => onNavigate('studio')}
@@ -55,7 +67,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ onNavigate, onOpenHelp }) 
               </button>
             )}
             <a
-              href="http://127.0.0.1:8000/docs"
+              href={`${API_BASE}/docs`}
               target="_blank"
               rel="noreferrer"
               className="text-[#6B7468] hover:text-[#16211B] inline-flex items-center gap-0.5 transition-colors"

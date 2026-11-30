@@ -1,6 +1,8 @@
 import type { ContentInput, ImagePreparation, ImageQRResult, ImageQRSettings } from '../types/phase3';
+import { API_BASE } from '../config';
 export async function featureRequest<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, options);
+  const fullUrl = url.startsWith('/api') ? `${API_BASE}${url}` : url;
+  const response = await fetch(fullUrl, options);
   if (!response.ok) {
     const body = await response.json().catch(() => ({ detail: `HTTP ${response.status}` }));
     throw new Error(typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail));
@@ -29,7 +31,7 @@ export function createManagementApi(token?: () => string | undefined) {
       headers: { ...headers(), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       body: body === undefined ? undefined : JSON.stringify(body) });
   const blob = async (path: string, signal?: AbortSignal) => {
-    const response = await fetch('/api/manage' + path, { headers: headers(), signal });
+    const response = await fetch(`${API_BASE}/api/manage` + path, { headers: headers(), signal });
     if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
     return response.blob();
   };

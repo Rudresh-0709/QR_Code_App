@@ -25,6 +25,8 @@ class DynamicQR(Base):
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     user_id = Column(String(32), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    organization_id = Column(String(32), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True)
+    management_key_hash = Column(String(64), nullable=True)
     slug = Column(String(20), unique=True, index=True, nullable=False)
     title = Column(String(120), default="Untitled QR", nullable=False)
     content_type = Column(String(30), default="url", nullable=False)  # 'url', 'vcard', 'wifi', 'whatsapp', 'email', 'phone', 'sms', 'text'
@@ -50,6 +52,7 @@ class DynamicQR(Base):
         return {
             "id": self.id,
             "user_id": self.user_id,
+            "organization_id": getattr(self, "organization_id", None),
             "slug": self.slug,
             "title": self.title,
             "content_type": self.content_type or "url",

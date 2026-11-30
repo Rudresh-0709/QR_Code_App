@@ -1,2 +1,7 @@
-/api/*  https://qr-studio-api-production.up.railway.app/api/:splat  200
-/*      /index.html                                                  200
+# Netlify-style proxy rules for a split deployment (static frontend + API).
+# The build replaces __API_ORIGIN__ with VITE_API_BASE and drops these proxy
+# lines when it is empty, because the API then serves the bundle itself.
+# /q/* covers both scan redirects and /q/{slug}/contact.vcf card downloads.
+/api/*  __API_ORIGIN__/api/:splat  200
+/q/*    __API_ORIGIN__/q/:splat    200
+/*      /index.html                200

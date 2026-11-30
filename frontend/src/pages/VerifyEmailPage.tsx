@@ -53,14 +53,9 @@ export const VerifyEmailPage: React.FC<VerifyEmailPageProps> = ({ onNavigate }) 
     if (params.status === 'success') {
       hasProcessedRef.current = true;
       setStatus('success');
-      setSuccessMessage('Your email has been verified and your account is created in the database!');
-      if (params.token) {
-        // Save token and reload current user session
-        localStorage.setItem('qrstudio_auth_token', params.token);
-        refreshUser();
-      }
+      setSuccessMessage('Your email has been verified. Please sign in to continue.');
       setTimeout(() => {
-        onNavigate('campaigns');
+        onNavigate('login');
       }, 2000);
       return;
     }
@@ -78,11 +73,15 @@ export const VerifyEmailPage: React.FC<VerifyEmailPageProps> = ({ onNavigate }) 
       setStatus('verifying');
       const token = params.token.trim();
       verifyToken(token)
-        .then(() => {
+        .then((res) => {
           setStatus('success');
           setSuccessMessage('Email verified successfully! You are now registered and logged in.');
           setTimeout(() => {
-            onNavigate('campaigns');
+            if (res?.user?.account_type === 'enterprise') {
+              onNavigate('enterprise');
+            } else {
+              onNavigate('campaigns');
+            }
           }, 2000);
         })
         .catch((err: unknown) => {

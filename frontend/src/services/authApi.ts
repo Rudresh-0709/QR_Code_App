@@ -11,7 +11,7 @@ import {
 } from '../types/auth';
 
 const TOKEN_KEY = 'qrstudio_auth_token';
-const API_BASE = ''; // Relies on Vite dev proxy or same-origin FastAPI mount
+import { API_BASE } from '../config';
 
 export const getStoredToken = (): string | null => {
   try {

@@ -7,6 +7,7 @@ and simulated mailbox storage for development and testing.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 import smtplib
 import httpx
@@ -36,6 +37,20 @@ _load_env_file()
 
 # In-memory store for development/testing inspections (keeps last 50 emails)
 _DEV_MAILBOX: Deque[Dict[str, Any]] = deque(maxlen=50)
+
+
+def is_test_environment() -> bool:
+    """Automated tests deliberately use the in-memory mailbox instead of a relay."""
+    return "pytest" in sys.modules or os.getenv("TESTING", "").strip().lower() in ("1", "true", "yes")
+
+
+def email_delivery_available() -> bool:
+    """True when a real provider is configured (or tests want simulation)."""
+    if is_test_environment():
+        return True
+    return bool(
+        os.getenv("RESEND_API_KEY", "").strip() or os.getenv("SMTP_HOST", "").strip()
+    )
 
 
 def get_latest_dev_email(email: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -164,6 +179,12 @@ def send_verification_email(
     delivery_provider = "simulation"
     error_message: Optional[str] = None
 
+    # Never send real emails via network during automated tests
+    is_testing = "pytest" in sys.modules or os.getenv("TESTING", "").lower() in ("true", "1")
+    if is_testing:
+        resend_api_key = ""
+        smtp_host = ""
+
     # Method 1 (Recommended & Fastest): Resend REST API
     if resend_api_key:
         from_email = os.getenv("RESEND_FROM") or os.getenv("SMTP_FROM") or "QRStudio <onboarding@resend.dev>"
@@ -252,7 +273,6 @@ def send_verification_email(
     print(f" [QRStudio Email Dispatcher] Verification Email Processed")
     print(f" Recipient : {clean_email} ({full_name or 'New User'})")
     print(f" Mode      : {delivery_provider.upper()} ({'Real Email Delivered' if sent_real else 'Local Dev Simulation'})")
-    print(f" Link      : {verification_url}")
     if error_message:
         print(f" Notice    : {error_message}")
     print(f"{border}\n")

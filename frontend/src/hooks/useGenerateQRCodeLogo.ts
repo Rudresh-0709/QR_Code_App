@@ -18,7 +18,7 @@ export function computeConfigSnapshot(config: QRLogoConfig, logo: File | null) {
 export const DEFAULT_CONFIG: QRLogoConfig = {
   studioMode: 'center_logo',
   contentType: 'url',
-  payload: 'https://example.com/rewards',
+  payload: '',
   payloadMode: 'url',
   useShortUrlBridge: false,
   isDynamic: false,

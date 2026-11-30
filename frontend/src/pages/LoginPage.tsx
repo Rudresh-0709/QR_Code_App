@@ -10,7 +10,6 @@ import {
   AlertCircle,
   Loader2,
   ShieldCheck,
-  Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AppView } from '../components/common/AppHeader';
@@ -59,27 +58,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
 
     setIsSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
-      onNavigate('campaigns');
+      const loggedInUser = await login({ email: email.trim(), password });
+      if (loggedInUser.account_type === 'enterprise') {
+        onNavigate('enterprise');
+      } else {
+        onNavigate('campaigns');
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Login failed. Please check credentials.';
-      setLocalError(msg);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleFillDemo = async () => {
-    setEmail('demo@qrstudio.com');
-    setPassword('password123');
-    setLocalError(null);
-    clearError();
-    setIsSubmitting(true);
-    try {
-      await login({ email: 'demo@qrstudio.com', password: 'password123' });
-      onNavigate('campaigns');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Demo login failed.';
       setLocalError(msg);
     } finally {
       setIsSubmitting(false);
@@ -98,12 +84,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
           <div className="absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-white/5 pointer-events-none" />
 
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-emerald-200 text-xs font-semibold mb-6">
-              <Sparkles size={13} className="text-amber-300" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-emerald-200 text-xs font-medium mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               <span>QRStudio Cloud</span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
+            <h2 className="font-display text-2xl sm:text-3xl font-normal tracking-tight leading-snug">
               Turn Scans Into Actionable Insights.
             </h2>
             <p className="text-emerald-100/80 text-xs sm:text-sm mt-3 leading-relaxed">
@@ -151,27 +137,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
               <p className="text-xs sm:text-sm text-[#6B7468] mt-1.5">
                 Sign in to manage your QR codes, view scan analytics, and export designs.
               </p>
-            </div>
-
-            {/* 1-Click Demo Login Banner */}
-            <div className="mb-6 p-4 rounded-2xl bg-[#F5F4EF] border border-[#E4E2D9] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-1.5 text-xs font-bold text-[#1F4D3A]">
-                  <Zap size={14} className="fill-current text-amber-500" />
-                  <span>Instant Demo Testing</span>
-                </div>
-                <p className="text-[11px] text-[#6B7468] mt-0.5">
-                  Try all Pro features with 1 click without manual typing.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleFillDemo}
-                disabled={isSubmitting}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-2xs transition-all cursor-pointer shrink-0 disabled:opacity-50"
-              >
-                1-Click Demo Login
-              </button>
             </div>
 
             {/* Google Sign In Option */}
@@ -240,7 +205,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
                   </label>
                   <button
                     type="button"
-                    onClick={() => alert('Demo account password is: password123')}
+                    onClick={() => alert('Password reset link will be sent to your registered email address.')}
                     className="text-[11px] font-semibold text-[#1F4D3A] hover:underline cursor-pointer"
                   >
                     Forgot password?

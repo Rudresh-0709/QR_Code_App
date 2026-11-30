@@ -6,6 +6,7 @@ from typing import Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, field_validator
+import hmac
 import os
 import re
 import urllib.parse
@@ -29,21 +30,27 @@ from app.services.auth_service import (
     get_user_usage_stats,
     PLAN_QUOTAS,
 )
-from app.services.email_service import get_latest_dev_email
+from app.services.email_service import email_delivery_available, get_latest_dev_email
 
 router = APIRouter(prefix="/api/auth", tags=["SaaS Authentication"])
 
 
 def get_frontend_base_url(request: Request) -> str:
-    """Determine the originating frontend base URL for verification links."""
-    origin = request.headers.get("origin")
-    if origin:
-        return origin
-    referer = request.headers.get("referer")
-    if referer:
-        parsed = urllib.parse.urlparse(referer)
-        return f"{parsed.scheme}://{parsed.netloc}"
+    """Use the configured frontend, never an untrusted request header."""
     return os.getenv("FRONTEND_URL", "http://localhost:5173")
+
+
+def tier_self_upgrade_allowed(request: Request) -> bool:
+    """Plan changes need billing, which this deployment does not run yet.
+
+    Enabled explicitly for tests/local use, or for the operator token that
+    local administration already uses. Downgrades to free are always allowed.
+    """
+    if os.getenv("QRSTUDIO_ALLOW_TIER_SELF_UPGRADE", "").strip().lower() in ("1", "true", "yes"):
+        return True
+    configured = os.getenv("QRSTUDIO_MANAGEMENT_TOKEN", "").strip()
+    supplied = request.headers.get("authorization", "").strip()
+    return bool(configured) and hmac.compare_digest(supplied, "Bearer " + configured)
 
 
 class RegisterRequest(BaseModel):
@@ -51,6 +58,9 @@ class RegisterRequest(BaseModel):
     password: str = Field(..., min_length=6, description="Password must be at least 6 characters.")
     full_name: Optional[str] = ""
     plan_tier: Optional[str] = "free"
+    account_type: Optional[str] = "individual"  # 'individual' or 'enterprise'
+    organization_name: Optional[str] = None
+    invite_code: Optional[str] = None
 
     @field_validator('email')
     def validate_email_format(cls, v):
@@ -94,6 +104,11 @@ def register(
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """Register a new SaaS user: initiates pending verification and sends email."""
+    if not email_delivery_available():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Email delivery is not configured on this server, so verification mail cannot be sent. Contact the operator or try again later.",
+        )
     frontend_url = get_frontend_base_url(request)
     try:
         pending, verification_url = initiate_registration(
@@ -102,6 +117,9 @@ def register(
             password=req.password,
             full_name=req.full_name or "",
             plan_tier=req.plan_tier or "free",
+            account_type=req.account_type or "individual",
+            organization_name=req.organization_name,
+            invite_code=req.invite_code,
             frontend_base_url=frontend_url,
         )
     except ValueError as e:
@@ -112,13 +130,14 @@ def register(
         "message": "Verification email sent. Please check your inbox and verify to complete registration.",
         "email": pending.email,
         "full_name": pending.full_name,
-        "preview_verification_url": verification_url,
     }
 
 
 @router.post("/register-direct")
 def register_direct(req: RegisterRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Direct registration bypassing email verification (used for internal/test harnesses)."""
+    if os.getenv("QRSTUDIO_ENABLE_TEST_AUTH", "").lower() != "true":
+        raise HTTPException(status_code=404, detail="Not found")
     try:
         user, token = register_user(
             db=db,
@@ -126,6 +145,9 @@ def register_direct(req: RegisterRequest, db: Session = Depends(get_db)) -> Dict
             password=req.password,
             full_name=req.full_name or "",
             plan_tier=req.plan_tier or "free",
+            account_type=req.account_type or "individual",
+            organization_name=req.organization_name,
+            invite_code=req.invite_code,
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -162,7 +184,8 @@ def verify_redirect(token: str, request: Request, db: Session = Depends(get_db))
     frontend_url = get_frontend_base_url(request)
     try:
         user, session_token = complete_email_verification(db=db, token=token.strip())
-        target = f"{frontend_url.rstrip('/')}/#/verify?status=success&token={session_token}&email={urllib.parse.quote(user.email)}"
+        revoke_user_session(db, session_token)
+        target = f"{frontend_url.rstrip('/')}/#/verify?status=success&email={urllib.parse.quote(user.email)}"
         return RedirectResponse(url=target, status_code=303)
     except ValueError as e:
         target = f"{frontend_url.rstrip('/')}/#/verify?status=error&message={urllib.parse.quote(str(e))}"
@@ -189,15 +212,13 @@ def resend_verification_endpoint(
     return {
         "status": "sent",
         "message": "A new verification link has been sent to your email address.",
-        "preview_verification_url": verification_url,
     }
 
 
 @router.get("/dev/latest-email")
 def get_latest_email(email: Optional[str] = None) -> Dict[str, Any]:
     """Retrieve the latest sent verification email for local inspection."""
-    msg = get_latest_dev_email(email)
-    return {"email": msg}
+    raise HTTPException(status_code=404, detail="Not found")
 
 
 @router.post("/login")
@@ -289,6 +310,7 @@ def regenerate_key(
 @router.post("/upgrade-tier")
 def upgrade_tier(
     req: UpgradeTierRequest,
+    request: Request,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -298,6 +320,16 @@ def upgrade_tier(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid plan tier '{req.plan_tier}'. Choose from: {list(PLAN_QUOTAS.keys())}",
+        )
+
+    # Paid tiers are not self-service until a billing integration confirms payment.
+    if tier != "free" and not tier_self_upgrade_allowed(request):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Plan changes require billing, which is not enabled on this deployment. "
+                "Contact support to change plans."
+            ),
         )
 
     updated_user = upgrade_user_plan(db, user, tier)

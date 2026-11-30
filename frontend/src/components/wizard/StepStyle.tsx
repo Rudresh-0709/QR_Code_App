@@ -39,6 +39,7 @@ interface StepStyleProps {
   onResetStyle: () => void;
   onLogoFileSelect?: (file: File | null) => void;
   disabled?: boolean;
+  onOpenTemplates?: () => void;
 }
 
 // 6 Quick designer palettes matching reference screenshot
@@ -81,6 +82,7 @@ export const StepStyle: React.FC<StepStyleProps> = ({
   onUpdateConfig,
   onLogoFileSelect,
   disabled,
+  onOpenTemplates,
 }) => {
   const isLogoBased = config.studioMode === 'center_logo' || Boolean(logoFile || logoPreviewUrl);
   const [activeTab, setActiveTab] = useState<StyleTabId>(() => (isLogoBased ? 'center' : 'colors'));
@@ -148,10 +150,20 @@ export const StepStyle: React.FC<StepStyleProps> = ({
   return (
     <div className="space-y-4">
       {/* Title */}
-      <div>
+      <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold tracking-tight text-[#16211B]">
           Style your code
         </h2>
+        {onOpenTemplates && (
+          <button
+            type="button"
+            onClick={onOpenTemplates}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#E6EFE8] text-[#1F4D3A] hover:bg-[#D9E8DC] transition-all cursor-pointer shadow-2xs"
+          >
+            <Sparkles size={13} className="text-[#1F4D3A]" />
+            <span>Curated Templates</span>
+          </button>
+        )}
       </div>
 
       {/* 5-Tab Bar in ONE Row (all badges inline to the right on same baseline, no clipping) */}

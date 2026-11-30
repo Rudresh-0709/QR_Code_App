@@ -4,11 +4,11 @@ import {
   X,
   User,
   RotateCcw,
-  Sparkles,
   Download,
   Loader2,
 } from 'lucide-react';
 import { useGenerateQRCodeLogo, DEFAULT_CONFIG } from '../hooks/useGenerateQRCodeLogo';
+import { API_BASE } from '../config';
 import { ModeSelector } from '../components/ModeSelector';
 import { DynamicQRManager } from '../components/DynamicQRManager';
 import { WizardStepper, WizardStepId } from '../components/wizard/WizardStepper';
@@ -17,6 +17,8 @@ import { StepLogo } from '../components/wizard/StepLogo';
 import { StepStyle } from '../components/wizard/StepStyle';
 import { StepExport } from '../components/wizard/StepExport';
 import { PersistentPreview } from '../components/wizard/PersistentPreview';
+import { TemplatesModal } from '../components/TemplatesModal';
+import { StyleTemplate, templateToConfig } from '../utils/templates';
 import type { DynamicQRItem } from '../types/qrLogo';
 import { InteractiveGridBackground } from '../components/InteractiveGridBackground';
 
@@ -105,6 +107,16 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
       isDynamic: true,
       dynamicSlug: item.slug,
     });
+  };
+
+  // Handle Curated Style Template Selection
+  const handleApplyTemplate = (template: StyleTemplate) => {
+    const newConfig = templateToConfig(template);
+    updateConfig(newConfig);
+    // Explicitly trigger generate for immediate live render
+    setTimeout(() => {
+      generate();
+    }, 60);
   };
 
   // Step Validation & Forward Navigation Gating
@@ -280,7 +292,7 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
 
               {/* API Docs Link */}
               <a
-                href="http://127.0.0.1:8000/docs"
+                href={`${API_BASE}/docs`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] inline-flex items-center gap-1 transition-colors"
@@ -405,6 +417,7 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
                       onUpdateConfig={updateConfig}
                       onResetStyle={handleResetStyle}
                       onLogoFileSelect={setLogoFile}
+                      onOpenTemplates={() => setIsTemplatesOpen(true)}
                     />
                   )}
 
@@ -470,7 +483,6 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
                     </>
                   ) : (!result || isStale) ? (
                     <>
-                      <Sparkles size={14} />
                       <span>Generate QR code</span>
                     </>
                   ) : isExporting ? (
@@ -518,93 +530,16 @@ export const QRCodeLogoPage: React.FC<QRCodeLogoPageProps> = ({
         isOpen={isDynamicManagerOpen}
         onClose={() => setIsDynamicManagerOpen(false)}
         onSelectDynamicQR={handleSelectDynamicQR}
+        onNavigate={onNavigate}
       />
 
       {/* Templates Modal */}
-      {activeTemplatesOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16211B]/40 backdrop-blur-xs">
-          <div className="bg-white border border-[#E4E2D9] rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-elevated relative animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={handleCloseTemplates}
-              className="absolute top-4 right-4 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#6B7468] hover:text-[#16211B] hover:bg-[#F5F4EF] transition-colors cursor-pointer"
-              aria-label="Close dialog"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-
-            <h3 className="text-xl font-bold text-[#16211B] tracking-tight mb-2">
-              Curated Style Templates
-            </h3>
-            <p className="text-xs sm:text-sm text-[#6B7468] mb-6">
-              Choose from designer-crafted palettes, module shapes, and framing presets:
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                {
-                  title: 'Forest Brand',
-                  desc: 'Signature dark green with mint accent',
-                  apply: () =>
-                    updateConfig({
-                      foregroundColor: '#1F3D25',
-                      solidColor: '#1F3D25',
-                      backgroundColor: '#FFFFFF',
-                      eyeFrameColor: '#2FBF5B',
-                      eyeBallColor: '#1F3D25',
-                      bodyStyle: 'dots',
-                      eyeFrameStyle: 'rounded',
-                      eyeBallStyle: 'rounded',
-                    }),
-                },
-                {
-                  title: 'Midnight Slate',
-                  desc: 'Deep navy modules with crisp white canvas',
-                  apply: () =>
-                    updateConfig({
-                      foregroundColor: '#0F172A',
-                      solidColor: '#0F172A',
-                      backgroundColor: '#FFFFFF',
-                      eyeFrameColor: '#0284C7',
-                      eyeBallColor: '#0F172A',
-                      bodyStyle: 'dots',
-                      eyeFrameStyle: 'rounded',
-                      eyeBallStyle: 'rounded',
-                    }),
-                },
-                {
-                  title: 'Corporate Crisp',
-                  desc: 'Clean square precision with high contrast',
-                  apply: () =>
-                    updateConfig({
-                      foregroundColor: '#18181B',
-                      solidColor: '#18181B',
-                      backgroundColor: '#FFFFFF',
-                      eyeFrameColor: '#18181B',
-                      eyeBallColor: '#18181B',
-                      bodyStyle: 'square',
-                      eyeFrameStyle: 'square',
-                      eyeBallStyle: 'square',
-                    }),
-                },
-              ].map((tmpl, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    tmpl.apply();
-                    handleCloseTemplates();
-                  }}
-                  className="p-4 rounded-2xl border border-[#E4E2D9] text-left hover:border-[#1F4D3A] hover:bg-[#F5F4EF] transition-all cursor-pointer"
-                >
-                  <span className="font-bold text-xs text-[#16211B] block">{tmpl.title}</span>
-                  <span className="text-[11px] text-[#6B7468] block mt-1">{tmpl.desc}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+      <TemplatesModal
+        isOpen={Boolean(activeTemplatesOpen)}
+        onClose={handleCloseTemplates}
+        currentConfig={config}
+        onApplyTemplate={handleApplyTemplate}
+      />
 
       {/* My Account Modal */}
       {isAccountOpen && (

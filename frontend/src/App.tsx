@@ -4,24 +4,27 @@ import { getStoredToken } from './services/authApi';
 import { AppHeader, AppView } from './components/common/AppHeader';
 import { AppFooter } from './components/common/AppFooter';
 import { QRCodeLogoPage } from './pages/QRCodeLogoPage';
+import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { PricingPage } from './pages/PricingPage';
 import { AccountPage } from './pages/AccountPage';
 import { DynamicCampaignsPage } from './pages/DynamicCampaignsPage';
+import { EnterpriseDashboardPage } from './pages/EnterpriseDashboardPage';
+import { VisitingCardPage } from './pages/VisitingCardPage';
 import { qrLogoApi } from './services/qrLogoApi';
 import { InteractiveGridBackground } from './components/InteractiveGridBackground';
 
 const AppContent: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const [currentView, setCurrentView] = useState<AppView>(() => {
     const rawHash = window.location.hash.replace('#/', '').replace('#', '').trim().toLowerCase();
     const hash = rawHash.split('?')[0];
-    if (['studio', 'campaigns', 'pricing', 'account', 'login', 'register', 'verify'].includes(hash)) {
+    if (['home', 'studio', 'campaigns', 'cards', 'enterprise', 'pricing', 'account', 'login', 'register', 'verify'].includes(hash)) {
       return hash as AppView;
     }
-    return getStoredToken() ? 'campaigns' : 'studio';
+    return getStoredToken() ? 'campaigns' : 'home';
   });
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
@@ -32,10 +35,16 @@ const AppContent: React.FC = () => {
     const parseHash = (): AppView => {
       const rawHash = window.location.hash.replace('#/', '').replace('#', '').trim().toLowerCase();
       const hash = rawHash.split('?')[0];
-      if (['studio', 'campaigns', 'pricing', 'account', 'login', 'register', 'verify'].includes(hash)) {
+      if (user?.account_type === 'enterprise' && (hash === 'studio' || hash === 'campaigns')) {
+        return 'enterprise';
+      }
+      if (['home', 'studio', 'campaigns', 'cards', 'enterprise', 'pricing', 'account', 'login', 'register', 'verify'].includes(hash)) {
         return hash as AppView;
       }
-      return getStoredToken() ? 'campaigns' : 'studio';
+      if (user?.account_type === 'enterprise') {
+        return 'enterprise';
+      }
+      return getStoredToken() ? 'campaigns' : 'home';
     };
 
     setCurrentView(parseHash());
@@ -47,18 +56,24 @@ const AppContent: React.FC = () => {
 
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  }, [user]);
 
-  // When user is confirmed authenticated on visit/login, direct them to their dynamic campaigns first
+  // When user is confirmed authenticated on visit/login, direct them to their primary workspace
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
       const rawHash = window.location.hash.replace('#/', '').replace('#', '').trim().toLowerCase();
       const hash = rawHash.split('?')[0];
-      if (!hash || hash === 'login' || hash === 'register') {
-        navigateTo('campaigns');
+      if (user?.account_type === 'enterprise') {
+        if (!hash || hash === 'login' || hash === 'register' || hash === 'studio' || hash === 'campaigns') {
+          navigateTo('enterprise');
+        }
+      } else {
+        if (!hash || hash === 'login' || hash === 'register') {
+          navigateTo('campaigns');
+        }
       }
     }
-  }, [isAuthenticated, isLoading]);
+  }, [isAuthenticated, isLoading, user]);
 
   // Health check polling
   useEffect(() => {
@@ -106,6 +121,10 @@ const AppContent: React.FC = () => {
 
         {/* View Content Router with generous clearance below floating dynamic island */}
         <main className="flex-1 flex flex-col pt-8 sm:pt-12">
+          {currentView === 'home' && (
+            <HomePage onNavigate={navigateTo} />
+          )}
+
           {currentView === 'studio' && (
             <QRCodeLogoPage
               hideHeader={true}
@@ -119,6 +138,14 @@ const AppContent: React.FC = () => {
 
           {currentView === 'campaigns' && (
             <DynamicCampaignsPage onNavigate={navigateTo} />
+          )}
+
+          {currentView === 'cards' && (
+            <VisitingCardPage onNavigate={navigateTo} />
+          )}
+
+          {currentView === 'enterprise' && (
+            <EnterpriseDashboardPage onNavigate={navigateTo} />
           )}
 
           {currentView === 'pricing' && (

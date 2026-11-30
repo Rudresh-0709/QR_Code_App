@@ -46,11 +46,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onNavigate }) => {
     <div className="flex-1 py-12 px-4 sm:px-6 max-w-[1240px] mx-auto w-full">
       {/* Header Headline */}
       <div className="text-center max-w-2xl mx-auto mb-10">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6EFE8] text-[#1F4D3A] text-xs font-bold mb-3 shadow-2xs">
-          <Sparkles size={12} className="text-[#1F4D3A]" />
-          <span>Transparent, Scalable SaaS Pricing</span>
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-[#16211B] tracking-tight">
+        <h1 className="font-display text-3xl sm:text-4xl font-normal text-[#16211B] tracking-tight">
           Simple plans for creators and modern teams.
         </h1>
         <p className="text-xs sm:text-sm text-[#6B7468] mt-2.5">
@@ -144,6 +140,10 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onNavigate }) => {
                 <span className="w-3.5 text-center shrink-0">✕</span>
                 <span className="line-through">Logo silhouette art engine</span>
               </div>
+              <div className="flex items-center gap-2.5 text-[#9CA39B]">
+                <span className="w-3.5 text-center shrink-0">✕</span>
+                <span className="line-through">Visitor card generation</span>
+              </div>
             </div>
           </div>
 
@@ -214,6 +214,10 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onNavigate }) => {
               <div className="flex items-center gap-2.5">
                 <Check size={15} className="text-emerald-300 shrink-0" />
                 <span>Custom short URL slugs (e.g. <code>/q/mybrand</code>)</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <Check size={15} className="text-emerald-300 shrink-0" />
+                <span><strong>Visitor card generation</strong> & print-ready PDF</span>
               </div>
             </div>
           </div>

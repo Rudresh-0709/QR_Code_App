@@ -9,12 +9,18 @@ Endpoints:
 from __future__ import annotations
 
 from typing import Optional, Dict, Any
+import hashlib
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, BackgroundTasks
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
+from app.db.models import DynamicQR
+from app.db.saas_models import User
+from app.api.auth_deps import get_optional_user
+from app.api.dynamic_routes import is_authorized_for_qr
 from app.services.analytics_collector import extract_scan_metadata
 from app.services.redirect_service import log_scan_event_async
 from app.services.vcard_bridge import (
@@ -38,6 +44,7 @@ class VCardBridgeCreateRequest(BaseModel):
     job_title: Optional[str] = Field(default="", description="Job title")
     website: Optional[str] = Field(default="", description="Website URL")
     address: Optional[str] = Field(default="", description="Street address")
+    photo_url: Optional[str] = Field(default="", description="HTTPS profile image URL")
     bridge_id: Optional[str] = Field(default=None, description="Optional existing ID to update")
 
 
@@ -156,10 +163,18 @@ def create_or_update_vcard_bridge(
     req: VCardBridgeCreateRequest,
     request: Request,
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
     """Validate, securely store, and return a short URL for vCard contact information."""
     base_url = str(request.base_url).rstrip("/")
     contact_dict = req.model_dump()
+
+    if req.bridge_id:
+        existing = db.query(DynamicQR).filter(DynamicQR.slug == req.bridge_id.strip()).first()
+        if not existing or existing.content_type != 'vcard':
+            raise HTTPException(status_code=404, detail='Contact not found.')
+        if not is_authorized_for_qr(existing, current_user, request.headers.get('X-QR-Management-Key')):
+            raise HTTPException(status_code=403, detail='Not authorized to update this contact.')
 
     try:
         result = store_bridge_contact(
@@ -168,6 +183,16 @@ def create_or_update_vcard_bridge(
             bridge_id=req.bridge_id,
             base_url=base_url,
         )
+        if not req.bridge_id:
+            record = db.query(DynamicQR).filter(DynamicQR.slug == result['id']).one()
+            if isinstance(current_user, User):
+                record.user_id = current_user.id
+                record.organization_id = current_user.organization_id
+            else:
+                management_key = secrets.token_urlsafe(32)
+                record.management_key_hash = hashlib.sha256(management_key.encode()).hexdigest()
+                result['management_key'] = management_key
+            db.commit()
         return result
     except ValueError as val_err:
         raise HTTPException(status_code=400, detail=str(val_err))

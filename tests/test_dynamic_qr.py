@@ -27,6 +27,29 @@ def setup_test_db():
 client = TestClient(app)
 
 
+def test_anonymous_management_requires_creation_key():
+    response = client.post('/api/dynamic/create', json={'destination_url': 'https://example.com', 'slug': 'keyed-qr'})
+    key = response.json()['management_key']
+    headers = {'X-QR-Management-Key': key}
+    assert client.get('/api/dynamic/keyed-qr').status_code == 403
+    assert client.get('/api/dynamic/keyed-qr/analytics').status_code == 403
+    assert client.put('/api/dynamic/keyed-qr', json={'title': 'stolen'}).status_code == 403
+    assert client.delete('/api/dynamic/keyed-qr').status_code == 403
+    assert client.get('/api/dynamic/keyed-qr', headers={'X-QR-Management-Key': 'incorrect'}).status_code == 403
+    assert client.get('/api/dynamic/keyed-qr', headers=headers).status_code == 200
+    assert client.put('/api/dynamic/keyed-qr', headers=headers, json={'title': 'owner'}).status_code == 200
+    assert client.delete('/api/dynamic/keyed-qr', headers=headers).status_code == 200
+
+
+def test_legacy_ownerless_qr_is_not_manageable():
+    with SessionLocal() as db:
+        db.add(DynamicQR(slug='legacy-ownerless', destination_url='https://example.com'))
+        db.commit()
+    assert client.get('/api/dynamic/legacy-ownerless').status_code == 403
+    assert client.delete('/api/dynamic/legacy-ownerless', headers={'X-QR-Management-Key': 'anything'}).status_code == 403
+    assert client.get('/q/legacy-ownerless').status_code == 200
+
+
 def test_create_dynamic_qr_auto_slug():
     resp = client.post(
         "/api/dynamic/create",
@@ -86,6 +109,7 @@ def test_free_tier_interstitial_ad_flow():
         },
     )
     assert create_resp.status_code == 200
+    management_headers = {"X-QR-Management-Key": create_resp.json()["management_key"]}
 
     # 2. Simulate scan on /q/ad-deal-test
     scan_resp = client.get(
@@ -104,7 +128,7 @@ def test_free_tier_interstitial_ad_flow():
     assert "Skip" in content
 
     # 3. Check analytics updated in DB
-    analytics_resp = client.get("/api/dynamic/ad-deal-test/analytics")
+    analytics_resp = client.get("/api/dynamic/ad-deal-test/analytics", headers=management_headers)
     assert analytics_resp.status_code == 200
     analytics = analytics_resp.json()
     assert analytics["total_scans"] >= 1
@@ -133,7 +157,7 @@ def test_pro_tier_direct_redirect():
 
 def test_dynamic_url_update_without_changing_qr():
     # 1. Create dynamic QR pointing to URL A
-    client.post(
+    created = client.post(
         "/api/dynamic/create",
         json={
             "destination_url": "https://initial-site.com/v1",
@@ -150,6 +174,7 @@ def test_dynamic_url_update_without_changing_qr():
     update_resp = client.put(
         "/api/dynamic/editable-target-qr",
         json={"destination_url": "https://new-updated-site.com/v2"},
+        headers={"X-QR-Management-Key": created.json()["management_key"]},
     )
     assert update_resp.status_code == 200
     assert update_resp.json()["destination_url"] == "https://new-updated-site.com/v2"
@@ -161,7 +186,7 @@ def test_dynamic_url_update_without_changing_qr():
 
 def test_dynamic_qr_deactivation_and_deletion():
     # 1. Create and deactivate
-    client.post(
+    created = client.post(
         "/api/dynamic/create",
         json={
             "destination_url": "https://temporary.org",
@@ -170,14 +195,15 @@ def test_dynamic_qr_deactivation_and_deletion():
         },
     )
     # Deactivate
-    client.put("/api/dynamic/deactivate-me", json={"is_active": False})
+    headers = {"X-QR-Management-Key": created.json()["management_key"]}
+    client.put("/api/dynamic/deactivate-me", json={"is_active": False}, headers=headers)
 
     # Scan inactive QR -> 404
     r_inactive = client.get("/q/deactivate-me")
     assert r_inactive.status_code == 404
 
     # Delete QR
-    del_resp = client.delete("/api/dynamic/deactivate-me")
+    del_resp = client.delete("/api/dynamic/deactivate-me", headers=headers)
     assert del_resp.status_code == 200
     assert del_resp.json()["status"] == "deleted"
 
@@ -298,4 +324,12 @@ def test_dynamic_text_message():
     assert card_resp.status_code == 200
     assert "Secret pass code is 4492" in card_resp.text
     assert "Copy Text" in card_resp.text
+
+
+def test_list_dynamic_qrs_unauthenticated_returns_empty():
+    # Calling /api/dynamic/list without login credentials should return []
+    resp = client.get("/api/dynamic/list")
+    assert resp.status_code == 200
+    assert resp.json() == []
+
 

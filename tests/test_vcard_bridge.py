@@ -20,6 +20,7 @@ import pytest
 from starlette.requests import Request
 from starlette.datastructures import Headers
 from fastapi import HTTPException, BackgroundTasks
+from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.main import app
@@ -241,7 +242,11 @@ def test_update_existing_bridge_record_preserves_id():
             "bridge_id": initial_id,
         }
         req2 = VCardBridgeCreateRequest(**updated_payload)
-        res2 = create_or_update_vcard_bridge(req2, http_req, db)
+        with pytest.raises(HTTPException) as denied:
+            create_or_update_vcard_bridge(req2, http_req, db)
+        assert denied.value.status_code == 403
+        authorized_req = make_request('/api/vcard-bridge', method='POST', headers={'X-QR-Management-Key': res1['management_key']})
+        res2 = create_or_update_vcard_bridge(req2, authorized_req, db)
         assert res2["id"] == initial_id
 
         # Verify delivered vcf contains updated phone
@@ -251,6 +256,54 @@ def test_update_existing_bridge_record_preserves_id():
         body_str = vcf_res.body.decode("utf-8")
         assert "+1-206-555-9999" in body_str
         assert "Security Analyst" in body_str
+
+
+def test_public_contact_shows_safe_photo_and_whatsapp():
+    from app.services.vcard_bridge import render_bridge_contact_page_html
+    contact = {'first_name': 'Jane', 'phone': '+1 555 123 4567', 'photo_url': 'https://example.com/photo.jpg'}
+    page = render_bridge_contact_page_html(contact, 'BEGIN:VCARD', 'abc12345')
+    assert 'https://example.com/photo.jpg' in page
+    assert 'https://wa.me/15551234567' in page
+    contact['photo_url'] = 'javascript:alert(1)'
+    assert 'javascript:alert(1)' not in render_bridge_contact_page_html(contact, 'BEGIN:VCARD', 'abc12345')
+
+
+def test_bridge_update_cannot_overwrite_other_dynamic_qr():
+    request = make_request('/api/vcard-bridge', method='POST')
+    with SessionLocal() as db:
+        db.add(DynamicQR(slug='otherqr', content_type='url', destination_url='https://example.com'))
+        db.commit()
+        payload = VCardBridgeCreateRequest(first_name='Alice', phone='123456789', bridge_id='otherqr')
+        with pytest.raises(HTTPException) as denied:
+            create_or_update_vcard_bridge(payload, request, db)
+        assert denied.value.status_code == 404
+        assert db.query(DynamicQR).filter_by(slug='otherqr').one().destination_url == 'https://example.com'
+
+
+def test_bridge_http_update_requires_management_key():
+    client = TestClient(app)
+    payload = {'first_name': 'Jane', 'phone': '+15551234567'}
+    created = client.post('/api/vcard-bridge', json=payload)
+    assert created.status_code == 200
+    data = created.json()
+    update = {**payload, 'bridge_id': data['id'], 'first_name': 'Janet'}
+    assert client.post('/api/vcard-bridge', json=update).status_code == 403
+    response = client.post('/api/vcard-bridge', json=update, headers={'X-QR-Management-Key': data['management_key']})
+    assert response.status_code == 200
+    assert response.json()['id'] == data['id']
+
+
+def test_card_print_conversion_produces_cmyk_jpeg():
+    image = Image.new('RGBA', (24, 16), (30, 120, 80, 255))
+    png = io.BytesIO()
+    image.save(png, format='PNG')
+    response = TestClient(app).post('/api/card-print/cmyk', files={'file': ('card.png', png.getvalue(), 'image/png')})
+    assert response.status_code == 200
+    with Image.open(io.BytesIO(response.content)) as converted:
+        assert converted.format == 'JPEG'
+        assert converted.mode == 'CMYK'
+        assert converted.size == (24, 16)
+    assert TestClient(app).post('/api/card-print/cmyk', files={'file': ('bad.png', b'bad', 'image/png')}).status_code == 400
 
 
 def test_invalid_bridge_id_returns_404():

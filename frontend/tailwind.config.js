@@ -50,9 +50,9 @@ export default {
         'elevated': '0 10px 25px -5px rgba(22, 33, 27, 0.08), 0 8px 10px -6px rgba(22, 33, 27, 0.04)',
       },
       fontFamily: {
-        sans: ['"Geist"', '"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
-        display: ['"Outfit"', '"Geist"', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'monospace'],
+        sans: ['"Inter"', '"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Instrument Serif"', 'Georgia', 'serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       textColor: {
         primary: '#16211B',

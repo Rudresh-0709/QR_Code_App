@@ -10,3 +10,6 @@ tests
 screenshots
 samples
 docs
+data
+.env
+.env.*

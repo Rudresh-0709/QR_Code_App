@@ -9,6 +9,7 @@ import {
   Loader2,
   Info,
   Sparkles,
+  CreditCard,
 } from 'lucide-react';
 import type {
   QRLogoConfig,
@@ -271,6 +272,44 @@ export const StepExport: React.FC<StepExportProps> = ({
               )}
             </div>
           )}
+        </div>
+
+        {/* Visiting Card CTA Bridge */}
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-[#1F4D3A]/10 to-[#1F4D3A]/5 border border-[#1F4D3A]/20 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#1F4D3A] text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+              <CreditCard size={20} />
+            </div>
+            <div>
+              <h5 className="font-bold text-xs text-[#16211B]">Make a Visiting Card with this QR</h5>
+              <p className="text-[11px] text-[#6B7468] mt-0.5">
+                Embed this styled QR code directly into professional, print-ready business cards.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (result?.image_base64) {
+                try {
+                  const raw = localStorage.getItem('qrstudio_visiting_card_v1');
+                  const parsed = raw ? JSON.parse(raw) : {};
+                  const dataUrl = result.image_base64.startsWith('data:')
+                    ? result.image_base64
+                    : `data:image/png;base64,${result.image_base64}`;
+                  parsed.qrCustomDataUrl = dataUrl;
+                  parsed.qrMode = 'custom_studio';
+                  localStorage.setItem('qrstudio_visiting_card_v1', JSON.stringify(parsed));
+                } catch (e) {
+                  // ignore
+                }
+              }
+              window.location.hash = '#/cards';
+            }}
+            className="px-4 py-2 rounded-xl bg-[#1F4D3A] hover:bg-[#16382B] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          >
+            <span>Design Card →</span>
+          </button>
         </div>
 
         <p className="text-[11px] text-[#6B7468] leading-relaxed">

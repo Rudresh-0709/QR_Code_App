@@ -9,7 +9,7 @@ import {
   MaskPreviewResponse,
 } from '../types/qrLogo';
 
-const API_BASE = ''; // Uses Vite proxy in development or relative path in production
+import { API_BASE } from '../config';
 
 const getAuthHeaders = (): Record<string, string> => {
   const headers: Record<string, string> = {};
@@ -21,6 +21,15 @@ const getAuthHeaders = (): Record<string, string> => {
   } catch {
     // Ignore storage errors
   }
+  return headers;
+};
+
+const getDynamicHeaders = (slug: string): Record<string, string> => {
+  const headers = getAuthHeaders();
+  try {
+    const key = localStorage.getItem(`qrstudio_dynamic_key:${slug}`);
+    if (key) headers['X-QR-Management-Key'] = key;
+  } catch { /* Storage may be unavailable. */ }
   return headers;
 };
 
@@ -58,14 +67,31 @@ export const qrLogoApi = {
    * Fetch the server's pre-packaged sample lotus PNG logo.
    */
   async fetchSampleLogo(): Promise<{ file: File; previewUrl: string }> {
-    const res = await fetch(`${API_BASE}/api/shape-qr/sample-logo?format=png`);
-    if (!res.ok) {
-      throw new QRLogoApiError('Failed to load sample logo from server', res.status);
+    try {
+      const res = await fetch(`${API_BASE}/api/shape-qr/sample-logo?format=png`);
+      if (res.ok) {
+        const blob = await res.blob();
+        const file = new File([blob], 'lotus_sample.png', { type: 'image/png' });
+        const previewUrl = URL.createObjectURL(blob);
+        return { file, previewUrl };
+      }
+    } catch {
+      // Network/CORS fallback to bundled public asset
     }
-    const blob = await res.blob();
-    const file = new File([blob], 'lotus_sample.png', { type: 'image/png' });
-    const previewUrl = URL.createObjectURL(blob);
-    return { file, previewUrl };
+
+    try {
+      const fallbackRes = await fetch('/lotus_sample.png');
+      if (fallbackRes.ok) {
+        const blob = await fallbackRes.blob();
+        const file = new File([blob], 'lotus_sample.png', { type: 'image/png' });
+        const previewUrl = URL.createObjectURL(blob);
+        return { file, previewUrl };
+      }
+    } catch {
+      // Fallback failed
+    }
+
+    throw new QRLogoApiError('Failed to load sample logo from server');
   },
 
   /**
@@ -482,7 +508,12 @@ export const qrLogoApi = {
       const err = await res.json().catch(() => ({ detail: 'Failed to create dynamic QR' }));
       throw new QRLogoApiError(err.detail || 'Failed to create dynamic QR', res.status);
     }
-    return res.json();
+    const item = await res.json();
+    if (item.management_key) {
+      try { localStorage.setItem(`qrstudio_dynamic_key:${item.slug}`, item.management_key); } catch { /* Storage may be unavailable. */ }
+      delete item.management_key;
+    }
+    return item;
   },
 
   /**
@@ -503,7 +534,7 @@ export const qrLogoApi = {
    */
   async getDynamicQR(slug: string): Promise<DynamicQRItem> {
     const res = await fetch(`${API_BASE}/api/dynamic/${slug}`, {
-      headers: getAuthHeaders(),
+      headers: getDynamicHeaders(slug),
     });
     if (!res.ok) {
       throw new QRLogoApiError(`Failed to fetch dynamic QR '${slug}'`, res.status);
@@ -527,7 +558,7 @@ export const qrLogoApi = {
   ): Promise<DynamicQRItem> {
     const res = await fetch(`${API_BASE}/api/dynamic/${slug}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      headers: { 'Content-Type': 'application/json', ...getDynamicHeaders(slug) },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -541,7 +572,7 @@ export const qrLogoApi = {
    * Retrieve aggregate scan metrics, timeline, and breakdown for a dynamic QR code.
    */
   async getDynamicAnalytics(slug: string): Promise<DynamicAnalyticsData> {
-    const res = await fetch(`${API_BASE}/api/dynamic/${slug}/analytics`);
+    const res = await fetch(`${API_BASE}/api/dynamic/${slug}/analytics`, { headers: getDynamicHeaders(slug) });
     if (!res.ok) {
       throw new QRLogoApiError(`Failed to fetch analytics for '${slug}'`, res.status);
     }
@@ -564,13 +595,14 @@ export const qrLogoApi = {
       job_title?: string;
       website?: string;
       address?: string;
+      photo_url?: string;
       bridge_id?: string;
     },
     signal?: AbortSignal
   ): Promise<{ id: string; short_url: string; vcard: string }> {
     const res = await fetch(`${API_BASE}/api/vcard-bridge`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(payload.bridge_id ? getDynamicHeaders(payload.bridge_id) : getAuthHeaders()) },
       body: JSON.stringify(payload),
       signal,
     });
@@ -578,7 +610,12 @@ export const qrLogoApi = {
       const err = await res.json().catch(() => ({ detail: 'Failed to create short URL bridge' }));
       throw new QRLogoApiError(err.detail || 'Failed to create short URL bridge', res.status);
     }
-    return res.json();
+    const result = await res.json();
+    if (result.management_key) {
+      localStorage.setItem(`qrstudio_dynamic_key:${result.id}`, result.management_key);
+      delete result.management_key;
+    }
+    return result;
   },
 
   /**
@@ -595,6 +632,7 @@ export const qrLogoApi = {
   async deleteDynamicQR(slug: string): Promise<{ status: string; slug: string }> {
     const res = await fetch(`${API_BASE}/api/dynamic/${slug}`, {
       method: 'DELETE',
+      headers: getDynamicHeaders(slug),
     });
     if (!res.ok) {
       throw new QRLogoApiError(`Failed to delete dynamic QR '${slug}'`, res.status);

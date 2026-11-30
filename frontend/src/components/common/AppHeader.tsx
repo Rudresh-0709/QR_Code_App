@@ -6,7 +6,6 @@ import {
   motion,
 } from 'framer-motion';
 import {
-  Sparkles,
   ChevronDown,
   User as UserIcon,
   Key,
@@ -14,16 +13,19 @@ import {
   LogOut,
   QrCode,
   BarChart3,
-  Layers,
   Menu,
   X,
   Zap,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export type AppView =
+  | 'home'
   | 'studio'
   | 'campaigns'
+  | 'cards'
+  | 'enterprise'
   | 'pricing'
   | 'account'
   | 'login'
@@ -97,8 +99,6 @@ const getTierBadge = (tier: string) => {
 export const AppHeader: React.FC<AppHeaderProps> = ({
   currentView,
   onNavigate,
-  backendOnline,
-  onOpenTemplates,
   onOpenHelp,
 }) => {
   const { user, isAuthenticated, logout } = useAuth();
@@ -125,20 +125,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
     isFocusWithin ||
     isUserMenuOpen ||
     isMobileMenuOpen;
-
-  const statusLabel =
-    backendOnline === true
-      ? 'Online'
-      : backendOnline === false
-        ? 'Offline'
-        : 'Connecting';
-
-  const statusColor =
-    backendOnline === true
-      ? 'bg-[#10B981]'
-      : backendOnline === false
-        ? 'bg-rose-500'
-        : 'bg-amber-400 motion-safe:animate-pulse';
 
   const clearHoverTimeout = () => {
     if (hoverTimeoutRef.current !== null) {
@@ -215,38 +201,55 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
     setIsFocusWithin(false);
     await logout();
-    onNavigate('studio');
+    onNavigate('login');
   };
 
-  const navItems = [
-    {
-      id: 'studio',
-      label: 'Studio',
-      icon: QrCode,
-      onClick: () => handleNavigate('studio'),
-    },
-    {
-      id: 'campaigns',
-      label: 'Dynamic QRs',
-      icon: BarChart3,
-      onClick: () => handleNavigate('campaigns'),
-    },
-    {
-      id: 'templates',
-      label: 'Templates',
-      icon: Layers,
-      onClick: () => {
-        setIsMobileMenuOpen(false);
-        onOpenTemplates?.();
-      },
-    },
-    {
-      id: 'pricing',
-      label: 'Pricing',
-      icon: CreditCard,
-      onClick: () => handleNavigate('pricing'),
-    },
-  ] as const;
+  const isEnterprise = user?.account_type === 'enterprise';
+
+  const navItems = isEnterprise
+    ? [
+        {
+          id: 'enterprise',
+          label: 'Dashboard',
+          icon: Building2,
+          onClick: () => handleNavigate('enterprise'),
+        },
+      ]
+    : isAuthenticated
+      ? [
+          {
+            id: 'campaigns',
+            label: 'Dynamic QRs',
+            icon: BarChart3,
+            onClick: () => handleNavigate('campaigns'),
+          },
+          {
+            id: 'studio',
+            label: 'Studio',
+            icon: QrCode,
+            onClick: () => handleNavigate('studio'),
+          },
+          {
+            id: 'pricing',
+            label: 'Pricing',
+            icon: CreditCard,
+            onClick: () => handleNavigate('pricing'),
+          },
+        ]
+      : [
+          {
+            id: 'studio',
+            label: 'Studio',
+            icon: QrCode,
+            onClick: () => handleNavigate('studio'),
+          },
+          {
+            id: 'pricing',
+            label: 'Pricing',
+            icon: CreditCard,
+            onClick: () => handleNavigate('pricing'),
+          },
+        ];
 
   return (
     <MotionConfig transition={TRANSITION} reducedMotion="user">
@@ -301,7 +304,15 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               <motion.button
                 layout
                 type="button"
-                onClick={() => handleNavigate('studio')}
+                onClick={() =>
+                  handleNavigate(
+                    user?.account_type === 'enterprise'
+                      ? 'enterprise'
+                      : isAuthenticated
+                        ? 'campaigns'
+                        : 'home'
+                  )
+                }
                 className={`${buttonClass} relative flex items-center text-left group`}
                 aria-label="QRStudio Home"
                 title="QRStudio Home"
@@ -342,9 +353,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     >
                       <span className="font-extrabold text-base tracking-tight font-display">
                         QRStudio
-                      </span>
-                      <span className="inline-flex text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 bg-[#EBE8DF] text-[#1F4D3A] border border-[#DFDCD3] rounded-full">
-                        SaaS
                       </span>
                     </motion.span>
                   )}
@@ -419,39 +427,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               />
             </motion.div>
 
-            {/* Status + auth */}
+            {/* Auth */}
             <motion.div
               layout
               className="relative flex items-center gap-2 sm:gap-2.5 shrink-0"
             >
-              {/* Persistent status dot; only its label enters/exits. */}
-              <motion.div
-                layout
-                role="status"
-                aria-label={`System: ${statusLabel}`}
-                title={`System: ${statusLabel}`}
-                className="relative flex items-center justify-center px-2.5 py-1.5 rounded-full bg-[#EBE8DF] border border-[#DFDCD3] text-[#1F4D3A]"
-              >
-                <motion.span
-                  layout="position"
-                  className={`block w-2 h-2 rounded-full shrink-0 ${statusColor}`}
-                />
-
-                <AnimatePresence initial={false} mode="popLayout">
-                  {isExpanded && (
-                    <motion.span
-                      key="status-label"
-                      layout="position"
-                      {...REVEAL}
-                      aria-hidden="true"
-                      className="hidden lg:block ml-1.5 text-[11px] font-semibold whitespace-nowrap"
-                    >
-                      {statusLabel}
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-
               <motion.div
                 ref={userMenuRef}
                 layout
@@ -577,6 +557,20 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                               <span>Account & Quotas</span>
                             </button>
 
+                            {isEnterprise && (
+                              <button
+                                type="button"
+                                onClick={() => handleNavigate('enterprise')}
+                                className={menuItemClass}
+                              >
+                                <Building2
+                                  size={14}
+                                  className="text-purple-700"
+                                />
+                                <span>Enterprise Console</span>
+                              </button>
+                            )}
+
                             <button
                               type="button"
                               onClick={() => handleNavigate('account')}
@@ -594,7 +588,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                               onClick={() => handleNavigate('pricing')}
                               className={menuItemClass}
                             >
-                              <Sparkles
+                              <Zap
                                 size={14}
                                 className="text-[#1F4D3A]"
                               />
@@ -615,7 +609,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         )}
                       </AnimatePresence>
                     </motion.div>
-                  ) : isExpanded ? (
+                  ) : (
                     <motion.div
                       key="guest-auth"
                       layout
@@ -629,22 +623,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         type="button"
                         onClick={() => handleNavigate('login')}
                         whileTap={{ scale: 0.97 }}
-                        className={`${buttonClass} px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-medium text-[#4B5563] hover:text-[#16211B] hover:bg-[#EBE8DF]/70 whitespace-nowrap`}
+                        className={`${buttonClass} px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs whitespace-nowrap`}
                       >
                         Log In
                       </motion.button>
-
-                      <motion.button
-                        layout="position"
-                        type="button"
-                        onClick={() => handleNavigate('register')}
-                        whileTap={{ scale: 0.95 }}
-                        className={`${buttonClass} px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs whitespace-nowrap`}
-                      >
-                        Start Free
-                      </motion.button>
                     </motion.div>
-                  ) : null}
+                  )}
                 </AnimatePresence>
               </motion.div>
 

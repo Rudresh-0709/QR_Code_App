@@ -52,7 +52,7 @@
 }
 
 body {
-  font-family: 'Geist', 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-page);
   color: var(--text-main);
   line-height: 1.5;
@@ -76,9 +76,9 @@ body {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0.38;
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.16) 30%, rgba(0, 0, 0, 0.65) 64%, rgba(0, 0, 0, 0.98) 86%, rgba(0, 0, 0, 1) 100%);
-  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(0, 0, 0, 0.04) 0%, rgba(0, 0, 0, 0.16) 30%, rgba(0, 0, 0, 0.65) 64%, rgba(0, 0, 0, 0.98) 86%, rgba(0, 0, 0, 1) 100%);
+  opacity: 0.36;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(0, 0, 0, 0.01) 0%, rgba(0, 0, 0, 0.04) 28%, rgba(0, 0, 0, 0.16) 50%, rgba(0, 0, 0, 0.65) 74%, rgba(0, 0, 0, 0.98) 90%, rgba(0, 0, 0, 1) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(0, 0, 0, 0.01) 0%, rgba(0, 0, 0, 0.04) 28%, rgba(0, 0, 0, 0.16) 50%, rgba(0, 0, 0, 0.65) 74%, rgba(0, 0, 0, 0.98) 90%, rgba(0, 0, 0, 1) 100%);
 }
 
 .qr-grid-background::after {
@@ -2602,4 +2602,14 @@ body {
   box-shadow: 0 0 0 2px #1F4D3A;
 }
 
+
+/* Let long contact details wrap; print preflight reports anything that still cannot fit. */
+.card-print-layout { overflow-wrap: anywhere; }
+.card-print-layout .truncate {
+  min-width: 0;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import hmac
 import random
+import secrets
 import string
 from typing import Optional, List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -50,8 +53,8 @@ class UpdateDynamicQRRequest(BaseModel):
 def create_dynamic_qr(
     req: CreateDynamicQRRequest,
     request: Request,
-    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
     """Create a new dynamic QR code supporting all content types."""
     content_type = (req.content_type or "url").lower().strip()
@@ -88,19 +91,53 @@ def create_dynamic_qr(
         else:
             raise HTTPException(status_code=500, detail="Failed to generate a unique short slug.")
 
-    # Check Free plan quota if authenticated
-    if current_user and current_user.plan_tier == "free":
-        existing_count = db.query(DynamicQR).filter(DynamicQR.user_id == current_user.id).count()
-        if existing_count >= 3:
-            raise HTTPException(
-                status_code=403,
-                detail="Free tier quota reached (maximum 3 dynamic QRs). Upgrade to Pro for unlimited dynamic codes.",
-            )
+    org_id_for_qr = None
+    valid_user = current_user if isinstance(current_user, User) else None
+    if valid_user:
+        if getattr(valid_user, "account_type", None) == "enterprise" and getattr(valid_user, "organization_id", None):
+            org_id_for_qr = valid_user.organization_id
+            from app.services.org_service import get_organization, get_user_membership
+            org = get_organization(db, valid_user.organization_id)
+            if not org or not org.is_active:
+                raise HTTPException(status_code=403, detail="Your enterprise organization is inactive or disabled.")
 
-    effective_tier = "pro" if (current_user and current_user.plan_tier in ("pro", "enterprise")) else (req.tier if req.tier in ("free", "pro") else "free")
+            # Check individual user's limit in the organization
+            membership = get_user_membership(db, valid_user.organization_id, valid_user.id)
+            user_limit = membership.custom_qr_limit if (membership and membership.custom_qr_limit is not None) else org.default_member_qr_limit
+            if user_limit != -1:
+                user_qr_count = db.query(DynamicQR).filter(
+                    DynamicQR.organization_id == valid_user.organization_id,
+                    DynamicQR.user_id == valid_user.id,
+                ).count()
+                if user_qr_count >= user_limit:
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"Your individual QR limit ({user_limit} QRs) set by your enterprise administrator has been reached. Please contact your administrator to increase your quota.",
+                    )
 
+            # Check enterprise organization pool quota
+            if org.total_qr_quota != -1:
+                total_org_qrs = db.query(DynamicQR).filter(DynamicQR.organization_id == org.id).count()
+                if total_org_qrs >= org.total_qr_quota:
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"Enterprise organization quota reached ({org.total_qr_quota} total dynamic QRs).",
+                    )
+        elif valid_user.plan_tier == "free":
+            existing_count = db.query(DynamicQR).filter(DynamicQR.user_id == valid_user.id).count()
+            if existing_count >= 3:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Free tier quota reached (maximum 3 dynamic QRs). Upgrade to Pro for unlimited dynamic codes.",
+                )
+
+    effective_tier = "pro" if (valid_user and valid_user.plan_tier in ("pro", "enterprise")) else (req.tier if req.tier in ("free", "pro") else "free")
+
+    management_key = secrets.token_urlsafe(32) if not valid_user else None
     qr = DynamicQR(
-        user_id=current_user.id if current_user else None,
+        user_id=valid_user.id if valid_user else None,
+        management_key_hash=hashlib.sha256(management_key.encode()).hexdigest() if management_key else None,
+        organization_id=org_id_for_qr,
         slug=chosen_slug,
         title=req.title.strip() if req.title else "Untitled Dynamic QR",
         content_type=content_type,
@@ -128,7 +165,10 @@ def create_dynamic_qr(
         "total_scans": qr.total_scans,
     })
 
-    return qr.to_dict(base_url)
+    result = qr.to_dict(base_url)
+    if management_key:
+        result["management_key"] = management_key
+    return result
 
 
 @router.get("/list")
@@ -140,9 +180,9 @@ def list_dynamic_qrs(
 ):
     """List all dynamic QR codes with their current scan counts."""
     base_url = str(request.base_url).rstrip("/")
-    query = db.query(DynamicQR)
-    if current_user:
-        query = query.filter((DynamicQR.user_id == current_user.id) | (DynamicQR.user_id.is_(None)))
+    if not current_user:
+        return []
+    query = db.query(DynamicQR).filter(DynamicQR.user_id == current_user.id)
     qrs = query.order_by(DynamicQR.created_at.desc()).all()
     return [qr.to_dict(base_url) for qr in qrs]
 
@@ -159,7 +199,22 @@ def get_dynamic_qr_details(
     qr = db.query(DynamicQR).filter(DynamicQR.slug == slug.strip()).first()
     if not qr:
         raise HTTPException(status_code=404, detail="Dynamic QR code not found.")
+    if not is_authorized_for_qr(qr, current_user, request.headers.get("X-QR-Management-Key")):
+        raise HTTPException(status_code=403, detail="Not authorized to view this dynamic QR code.")
     return qr.to_dict(base_url)
+
+
+def is_authorized_for_qr(qr: DynamicQR, user: Optional[User], management_key: Optional[str] = None) -> bool:
+    """Check if a user is the owner or an enterprise administrator of the QR code."""
+    if qr.user_id is None:
+        return bool(qr.management_key_hash and management_key and hmac.compare_digest(qr.management_key_hash, hashlib.sha256(management_key.encode()).hexdigest()))
+    if not isinstance(user, User):
+        return False
+    if user.id == qr.user_id:
+        return True
+    if qr.organization_id and getattr(user, "organization_id", None) == qr.organization_id and getattr(user, "org_role", None) in ("owner", "admin"):
+        return True
+    return False
 
 
 @router.put("/{slug}")
@@ -167,13 +222,16 @@ def update_dynamic_qr(
     slug: str,
     req: UpdateDynamicQRRequest,
     request: Request,
-    current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
     """Dynamically change destination URL or settings without altering the QR graphic."""
     qr = db.query(DynamicQR).filter(DynamicQR.slug == slug.strip()).first()
     if not qr:
         raise HTTPException(status_code=404, detail="Dynamic QR code not found.")
+
+    if not is_authorized_for_qr(qr, current_user, request.headers.get("X-QR-Management-Key")):
+        raise HTTPException(status_code=403, detail="Not authorized to update this dynamic QR code.")
 
     # Validate all destination changes before mutating the ORM object.
     new_type = (req.content_type or qr.content_type or "url").lower().strip()
@@ -233,6 +291,7 @@ def update_dynamic_qr(
 @router.get("/{slug}/analytics")
 def get_dynamic_qr_analytics(
     slug: str,
+    request: Request,
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
@@ -241,6 +300,9 @@ def get_dynamic_qr_analytics(
     if not qr:
         raise HTTPException(status_code=404, detail="Dynamic QR code not found.")
 
+    if not is_authorized_for_qr(qr, current_user, request.headers.get("X-QR-Management-Key")):
+        raise HTTPException(status_code=403, detail="Not authorized to view analytics for this dynamic QR code.")
+
     analytics_data = get_qr_analytics(db, qr)
     return analytics_data
 
@@ -248,6 +310,7 @@ def get_dynamic_qr_analytics(
 @router.delete("/{slug}")
 def delete_dynamic_qr(
     slug: str,
+    request: Request,
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
@@ -255,6 +318,9 @@ def delete_dynamic_qr(
     qr = db.query(DynamicQR).filter(DynamicQR.slug == slug.strip()).first()
     if not qr:
         raise HTTPException(status_code=404, detail="Dynamic QR code not found.")
+
+    if not is_authorized_for_qr(qr, current_user, request.headers.get("X-QR-Management-Key")):
+        raise HTTPException(status_code=403, detail="Not authorized to delete this dynamic QR code.")
 
     invalidate_slug(qr.slug)
     db.delete(qr)

@@ -9,9 +9,12 @@ import {
   EyeOff,
   Sparkles,
   Terminal,
+  Building2,
+  ArrowRight,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AppView } from '../components/common/AppHeader';
+import { API_BASE } from '../config';
 
 interface AccountPageProps {
   onNavigate: (view: AppView) => void;
@@ -98,14 +101,14 @@ export const AccountPage: React.FC<AccountPageProps> = ({ onNavigate }) => {
   const scansPercent = scansLimit > 0 ? Math.min(100, Math.round((scansCount / scansLimit) * 100)) : 10;
 
   // Code snippets
-  const curlSnippet = `curl -X POST "http://127.0.0.1:8000/api/shape-qr/generate" \\
+  const curlSnippet = `curl -X POST "${API_BASE}/api/shape-qr/generate" \\
   -H "X-API-Key: ${user.api_key}" \\
   -F "payload=https://example.com" \\
   -F "mode=center_logo"`;
 
   const pythonSnippet = `import requests
 
-url = "http://127.0.0.1:8000/api/shape-qr/generate"
+url = "${API_BASE}/api/shape-qr/generate"
 headers = {"X-API-Key": "${user.api_key}"}
 files = {"payload": (None, "https://example.com")}
 
@@ -117,7 +120,7 @@ with open("qr_output.png", "wb") as f:
 formData.append('payload', 'https://example.com');
 formData.append('mode', 'center_logo');
 
-const res = await fetch('http://127.0.0.1:8000/api/shape-qr/generate', {
+const res = await fetch('${API_BASE}/api/shape-qr/generate', {
   method: 'POST',
   headers: { 'X-API-Key': '${user.api_key}' },
   body: formData
@@ -141,9 +144,8 @@ const blob = await res.blob();`;
           <button
             type="button"
             onClick={() => onNavigate('pricing')}
-            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#1F4D3A] text-white hover:bg-[#183F2F] shadow-2xs transition-all cursor-pointer flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1F4D3A] text-white hover:bg-[#183F2F] shadow-2xs transition-all cursor-pointer flex items-center gap-1.5"
           >
-            <Sparkles size={13} className="text-amber-300" />
             <span>Manage Plan</span>
           </button>
           <button
@@ -227,6 +229,53 @@ const blob = await res.blob();`;
               </div>
             </div>
           </div>
+
+          {/* Enterprise Organization Card (if member of an organization) */}
+          {(user.account_type === 'enterprise' || usage?.organization) && (
+            <div className="bg-white rounded-[28px] border border-[#E4E2D9] p-6 sm:p-7 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                    <Building2 size={16} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#16211B]">
+                      {usage?.organization?.name || 'Enterprise Organization'}
+                    </h3>
+                    <p className="text-[11px] text-[#6B7468]">
+                      Role: <strong className="capitalize text-[#16211B]">{user.org_role || usage?.organization?.role || 'Member'}</strong>
+                    </p>
+                  </div>
+                </div>
+
+                {(user.org_role === 'owner' || user.org_role === 'admin' || usage?.organization?.role === 'owner' || usage?.organization?.role === 'admin') && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('enterprise')}
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-purple-700 hover:bg-purple-800 text-white shadow-2xs flex items-center gap-1.5 cursor-pointer transition-all"
+                  >
+                    <span>Admin Dashboard</span>
+                    <ArrowRight size={13} />
+                  </button>
+                )}
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-[#F5F4EF] border border-[#E4E2D9] grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <span className="text-[11px] text-[#6B7468] block">Your Allocated QR Limit</span>
+                  <span className="font-extrabold text-[#16211B] text-sm mt-0.5 block">
+                    {usage?.individual_qr_limit === -1 ? 'Unlimited' : `${usage?.individual_qr_limit ?? 10} QRs`}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-[#6B7468] block">Organization Quota Left</span>
+                  <span className="font-extrabold text-[#16211B] text-sm mt-0.5 block">
+                    {usage?.org_total_qrs_left === -1 ? 'Unlimited' : `${usage?.org_total_qrs_left ?? 500} QRs remaining`}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Plan Quotas & Usage Meters */}
           <div className="bg-white rounded-[28px] border border-[#E4E2D9] p-6 sm:p-7 shadow-sm">
@@ -350,7 +399,7 @@ const blob = await res.blob();`;
               </button>
 
               <a
-                href="http://127.0.0.1:8000/docs"
+                href={`${API_BASE}/docs`}
                 target="_blank"
                 rel="noreferrer"
                 className="text-xs font-bold text-[#1F4D3A] hover:underline inline-flex items-center gap-0.5"

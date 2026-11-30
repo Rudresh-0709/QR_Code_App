@@ -121,6 +121,9 @@ def initiate_registration(
     password: str,
     full_name: str = "",
     plan_tier: str = "free",
+    account_type: str = "individual",
+    organization_name: Optional[str] = None,
+    invite_code: Optional[str] = None,
     frontend_base_url: str = "http://localhost:5173",
 ) -> Tuple[PendingRegistration, str]:
     """Validate details, stage pending registration in local database, and dispatch verification email."""
@@ -138,6 +141,8 @@ def initiate_registration(
     token = secrets.token_urlsafe(32)
     expires_at = datetime.datetime.utcnow() + datetime.timedelta(hours=24)
     tier = plan_tier if plan_tier in PLAN_QUOTAS else "free"
+    if account_type == "enterprise":
+        tier = "enterprise"
 
     pending = PendingRegistration(
         token=token,
@@ -145,7 +150,10 @@ def initiate_registration(
         hashed_password=hashed,
         salt=salt,
         full_name=full_name.strip(),
+        account_type=account_type if account_type in ("individual", "enterprise") else "individual",
         plan_tier=tier,
+        organization_name=organization_name.strip() if organization_name else None,
+        invite_code=invite_code.strip() if invite_code else None,
         expires_at=expires_at,
     )
     db.add(pending)
@@ -188,11 +196,22 @@ def complete_email_verification(db: Session, token: str) -> Tuple[User, str]:
         hashed_password=pending.hashed_password,
         salt=pending.salt,
         full_name=pending.full_name,
+        account_type=pending.account_type or "individual",
         plan_tier=pending.plan_tier if pending.plan_tier in PLAN_QUOTAS else "free",
         api_key=api_key,
         is_verified=True,
     )
     db.add(user)
+    db.flush()
+
+    # If enterprise registration, create organization or apply invite
+    if pending.account_type == "enterprise":
+        from app.services.org_service import create_organization, check_and_apply_invite
+        if pending.organization_name:
+            create_organization(db, pending.organization_name, user)
+        elif pending.invite_code:
+            check_and_apply_invite(db, pending.invite_code, user)
+
     db.delete(pending)
     db.commit()
     db.refresh(user)
@@ -249,6 +268,9 @@ def register_user(
     password: str,
     full_name: str = "",
     plan_tier: str = "free",
+    account_type: str = "individual",
+    organization_name: Optional[str] = None,
+    invite_code: Optional[str] = None,
 ) -> Tuple[User, str]:
     """Register a new user, create session token, and commit."""
     clean_email = email.strip().lower()
@@ -258,16 +280,28 @@ def register_user(
     hashed, salt = hash_password(password)
     api_key = generate_api_key()
     tier = plan_tier if plan_tier in PLAN_QUOTAS else "free"
+    if account_type == "enterprise":
+        tier = "enterprise"
 
     user = User(
         email=clean_email,
         hashed_password=hashed,
         salt=salt,
         full_name=full_name.strip(),
+        account_type=account_type if account_type in ("individual", "enterprise") else "individual",
         plan_tier=tier,
         api_key=api_key,
     )
     db.add(user)
+    db.flush()
+
+    if account_type == "enterprise":
+        from app.services.org_service import create_organization, check_and_apply_invite
+        if organization_name:
+            create_organization(db, organization_name, user)
+        elif invite_code:
+            check_and_apply_invite(db, invite_code, user)
+
     db.commit()
     db.refresh(user)
 
@@ -332,22 +366,71 @@ def get_user_usage_stats(db: Session, user: User) -> Dict[str, Any]:
             .count()
         )
 
+    # Enterprise metadata if member of organization
+    org_info = None
+    individual_qr_limit = None
+    org_total_qrs_count = None
+    org_total_qrs_quota = None
+    org_total_qrs_left = None
+
+    if getattr(user, "account_type", None) == "enterprise" and getattr(user, "organization_id", None):
+        from app.services.org_service import get_organization, get_user_membership
+        org = get_organization(db, user.organization_id)
+        if org:
+            membership = get_user_membership(db, org.id, user.id)
+            if membership and membership.custom_qr_limit is not None:
+                individual_qr_limit = membership.custom_qr_limit
+            else:
+                individual_qr_limit = org.default_member_qr_limit
+
+            org_total_qrs_count = (
+                db.query(DynamicQR)
+                .filter(DynamicQR.organization_id == org.id)
+                .count()
+            )
+            org_total_qrs_quota = org.total_qr_quota
+            org_total_qrs_left = (
+                -1 if org.total_qr_quota < 0 else max(0, org.total_qr_quota - org_total_qrs_count)
+            )
+            org_info = {
+                "id": org.id,
+                "name": org.name,
+                "slug": org.slug,
+                "role": user.org_role or (membership.role if membership else "member"),
+            }
+
+    effective_limit = (
+        individual_qr_limit
+        if (getattr(user, "account_type", None) == "enterprise" and individual_qr_limit is not None)
+        else tier_config["dynamic_qrs_limit"]
+    )
+
     return {
         "plan_tier": user.plan_tier,
-        "plan_name": tier_config["title"],
+        "plan_name": "Enterprise Cloud" if getattr(user, "account_type", None) == "enterprise" else tier_config["title"],
+        "account_type": getattr(user, "account_type", "individual") or "individual",
+        "organization": org_info,
+        "individual_qr_limit": individual_qr_limit,
         "dynamic_qrs_count": dynamic_count,
-        "dynamic_qrs_limit": tier_config["dynamic_qrs_limit"],
+        "dynamic_qrs_limit": effective_limit,
+        "org_total_qrs_count": org_total_qrs_count,
+        "org_total_qrs_quota": org_total_qrs_quota,
+        "org_total_qrs_left": org_total_qrs_left,
         "monthly_scans": monthly_scans,
-        "monthly_scans_limit": tier_config["monthly_scans_limit"],
-        "can_export_svg": tier_config["can_export_svg"],
-        "can_use_silhouette": tier_config["can_use_silhouette"],
-        "can_use_custom_slug": tier_config["can_use_custom_slug"],
-        "can_use_api": tier_config["can_use_api"],
+        "monthly_scans_limit": -1 if getattr(user, "account_type", None) == "enterprise" else tier_config["monthly_scans_limit"],
+        "can_export_svg": True if getattr(user, "account_type", None) == "enterprise" else tier_config["can_export_svg"],
+        "can_use_silhouette": True if getattr(user, "account_type", None) == "enterprise" else tier_config["can_use_silhouette"],
+        "can_use_custom_slug": True if getattr(user, "account_type", None) == "enterprise" else tier_config["can_use_custom_slug"],
+        "can_use_api": True if getattr(user, "account_type", None) == "enterprise" else tier_config["can_use_api"],
     }
 
 
 def seed_demo_user(db: Session) -> User:
-    """Ensure a demonstration account exists for instant testing."""
+    """Ensure a demonstration account exists for instant testing.
+
+    Local development only: init_db() calls this solely when
+    QRSTUDIO_ENABLE_DEMO_SEED is set or the database is a local SQLite file.
+    """
     demo_email = "demo@qrstudio.com"
     existing = get_user_by_email(db, demo_email)
     if existing:

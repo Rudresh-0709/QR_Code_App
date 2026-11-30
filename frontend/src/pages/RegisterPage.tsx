@@ -10,6 +10,9 @@ import {
   AlertCircle,
   Loader2,
   Zap,
+  Building2,
+  Users,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { PlanTier } from '../types/auth';
@@ -22,6 +25,11 @@ interface RegisterPageProps {
 
 export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
   const { register, resendVerification, error, clearError } = useAuth();
+  const [accountType, setAccountType] = useState<'individual' | 'enterprise'>('individual');
+  const [enterpriseMode, setEnterpriseMode] = useState<'create' | 'join'>('create');
+  const [organizationName, setOrganizationName] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +43,6 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
   // Email verification state
   const [isVerificationSent, setIsVerificationSent] = useState(false);
   const [sentEmail, setSentEmail] = useState('');
-  const [previewVerificationUrl, setPreviewVerificationUrl] = useState<string | null>(null);
   const [resendStatus, setResendStatus] = useState<string | null>(null);
   const [isResending, setIsResending] = useState(false);
 
@@ -56,6 +63,16 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
       setLocalError('Passwords do not match.');
       return;
     }
+    if (accountType === 'enterprise') {
+      if (enterpriseMode === 'create' && !organizationName.trim()) {
+        setLocalError('Please enter your company or organization name.');
+        return;
+      }
+      if (enterpriseMode === 'join' && !inviteCode.trim()) {
+        setLocalError('Please enter your enterprise invite code.');
+        return;
+      }
+    }
     if (!agreeTerms) {
       setLocalError('Please agree to the terms of service.');
       return;
@@ -67,11 +84,13 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
         email: email.trim(),
         password,
         full_name: fullName.trim() || undefined,
-        plan_tier: selectedPlan,
+        plan_tier: accountType === 'enterprise' ? 'enterprise' : selectedPlan,
+        account_type: accountType,
+        organization_name: accountType === 'enterprise' && enterpriseMode === 'create' ? organizationName.trim() : undefined,
+        invite_code: accountType === 'enterprise' && enterpriseMode === 'join' ? inviteCode.trim() : undefined,
       });
 
       setSentEmail(res.email || email.trim());
-      setPreviewVerificationUrl(res.preview_verification_url || null);
       setIsVerificationSent(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Registration failed.';
@@ -88,9 +107,6 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
     try {
       const res = await resendVerification(sentEmail);
       setResendStatus(res.message || 'Fresh verification link has been sent!');
-      if (res.preview_verification_url) {
-        setPreviewVerificationUrl(res.preview_verification_url);
-      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to resend email.';
       setResendStatus(msg);
@@ -110,41 +126,77 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
           <div className="absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-white/5 pointer-events-none" />
 
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-emerald-200 text-xs font-semibold mb-6">
-              <Sparkles size={13} className="text-amber-300" />
-              <span>Get Started Free</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-emerald-200 text-xs font-medium mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              <span>{accountType === 'enterprise' ? 'Enterprise Cloud Workspace' : 'Get Started Free'}</span>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">
-              Elevate Your QR Codes To Enterprise Standard.
+            <h2 className="font-display text-2xl sm:text-3xl font-normal tracking-tight leading-snug">
+              {accountType === 'enterprise'
+                ? 'Centralized QR Management for High-Impact Teams.'
+                : 'Elevate Your QR Codes To Enterprise Standard.'}
             </h2>
             <p className="text-emerald-100/80 text-xs sm:text-sm mt-3 leading-relaxed">
-              Design beautiful QR codes with company logos, edit destinations on the fly, and download crisp vector assets.
+              {accountType === 'enterprise'
+                ? 'Orchestrate team members, set per-user dynamic QR limits, inspect live campaigns, and monitor aggregated scan analytics from one unified admin dashboard.'
+                : 'Design beautiful QR codes with company logos, edit destinations on the fly, and download crisp vector assets.'}
             </p>
 
             <div className="mt-8 space-y-4">
-              <div className="p-3.5 rounded-2xl bg-white/10 border border-white/15">
-                <div className="flex items-center justify-between text-xs font-bold text-white mb-1">
-                  <span>Free Starter Account</span>
-                  <span className="text-emerald-300 font-extrabold">$0 Forever</span>
-                </div>
-                <p className="text-[11px] text-emerald-100/70">
-                  Includes 3 Dynamic QRs, 1,000 scans/month, and full studio customization.
-                </p>
-              </div>
+              {accountType === 'enterprise' ? (
+                <>
+                  <div className="p-3.5 rounded-2xl bg-white/10 border border-white/15">
+                    <div className="flex items-center justify-between text-xs font-bold text-white mb-1">
+                      <span className="flex items-center gap-1.5">
+                        <Building2 size={13} className="text-amber-300" />
+                        Admin Analytics Dashboard
+                      </span>
+                      <span className="text-emerald-300 font-extrabold">Included</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-100/70">
+                      View team-wide stats: active members, total QRs made, remaining pooled quota, and scan metrics.
+                    </p>
+                  </div>
 
-              <div className="p-3.5 rounded-2xl bg-white/10 border border-white/15">
-                <div className="flex items-center justify-between text-xs font-bold text-white mb-1">
-                  <span className="flex items-center gap-1">
-                    <Zap size={12} className="text-amber-300 fill-current" />
-                    Pro Studio Features
-                  </span>
-                  <span className="text-amber-300 font-extrabold">Full Access</span>
-                </div>
-                <p className="text-[11px] text-emerald-100/70">
-                  Unlimited dynamic codes, SVG exports, logo silhouette engine, and deep analytics.
-                </p>
-              </div>
+                  <div className="p-3.5 rounded-2xl bg-white/10 border border-white/15">
+                    <div className="flex items-center justify-between text-xs font-bold text-white mb-1">
+                      <span className="flex items-center gap-1.5">
+                        <Users size={13} className="text-amber-300" />
+                        Per-User Limit Controls
+                      </span>
+                      <span className="text-amber-300 font-extrabold">Instant</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-100/70">
+                      Set individual QR quotas for each user and inspect all codes created by specific members.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="p-3.5 rounded-2xl bg-white/10 border border-white/15">
+                    <div className="flex items-center justify-between text-xs font-bold text-white mb-1">
+                      <span>Free Starter Account</span>
+                      <span className="text-emerald-300 font-extrabold">$0 Forever</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-100/70">
+                      Includes 3 Dynamic QRs, 1,000 scans/month, and full studio customization.
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-white/10 border border-white/15">
+                    <div className="flex items-center justify-between text-xs font-bold text-white mb-1">
+                      <span className="flex items-center gap-1">
+                        <Zap size={12} className="text-amber-300 fill-current" />
+                        Pro Studio Features
+                      </span>
+                      <span className="text-amber-300 font-extrabold">Full Access</span>
+                    </div>
+                    <p className="text-[11px] text-emerald-100/70">
+                      Unlimited dynamic codes, SVG exports, logo silhouette engine, and deep analytics.
+                    </p>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -175,32 +227,6 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
                   We sent an email verification link to <strong className="text-[#16211B]">{sentEmail}</strong>.
                   Please open your mail and press verify to complete your registration in the database.
                 </p>
-
-                {previewVerificationUrl && (
-                  <div className="mt-6 p-4 rounded-2xl bg-[#E6EFE8]/70 border border-[#1F4D3A]/20 text-left">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#1F4D3A] mb-1">
-                      <Zap size={14} className="fill-current text-amber-500" />
-                      <span>Instant Local Testing</span>
-                    </div>
-                    <p className="text-[11px] text-[#425048] mb-3 leading-snug">
-                      In local development, you can click below to simulate opening the email link:
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const tokenMatch = previewVerificationUrl.match(/token=([^&]+)/);
-                        if (tokenMatch && tokenMatch[1]) {
-                          window.location.hash = `#/verify?token=${tokenMatch[1]}`;
-                        } else {
-                          window.location.href = previewVerificationUrl;
-                        }
-                      }}
-                      className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-all"
-                    >
-                      <span>Verify Account Now (Local Dev Link) &rarr;</span>
-                    </button>
-                  </div>
-                )}
 
                 <div className="mt-8 pt-6 border-t border-[#E4E2D9] space-y-3">
                   <button
@@ -265,42 +291,158 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                  {/* Plan Tier Selector */}
+                  {/* Account Type Selector: Individual vs Enterprise */}
                   <div>
                     <label className="block text-xs font-bold text-[#16211B] mb-1.5">
-                      Choose Starting Plan
+                      Account Type
                     </label>
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
-                        onClick={() => setSelectedPlan('free')}
+                        onClick={() => setAccountType('individual')}
                         className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                          selectedPlan === 'free'
+                          accountType === 'individual'
                             ? 'border-[#1F4D3A] bg-[#E6EFE8]/40 ring-1 ring-[#1F4D3A]'
                             : 'border-[#E4E2D9] hover:border-[#1F4D3A]/40'
                         }`}
                       >
-                        <span className="block text-xs font-bold text-[#16211B]">Free Starter</span>
-                        <span className="text-[11px] text-[#6B7468] mt-0.5 block">$0 / month</span>
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          <UserIcon size={14} className={accountType === 'individual' ? 'text-[#1F4D3A]' : 'text-[#6B7468]'} />
+                          <span className="block text-xs font-bold text-[#16211B]">Individual</span>
+                        </div>
+                        <span className="text-[11px] text-[#6B7468] block">Personal QR creator</span>
                       </button>
 
                       <button
                         type="button"
-                        onClick={() => setSelectedPlan('pro')}
+                        onClick={() => setAccountType('enterprise')}
                         className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
-                          selectedPlan === 'pro'
+                          accountType === 'enterprise'
                             ? 'border-[#1F4D3A] bg-[#E6EFE8]/40 ring-1 ring-[#1F4D3A]'
                             : 'border-[#E4E2D9] hover:border-[#1F4D3A]/40'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="block text-xs font-bold text-[#16211B]">Pro Studio</span>
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#1F4D3A] text-white">Trial</span>
+                        <div className="flex items-center justify-between mb-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <Building2 size={14} className={accountType === 'enterprise' ? 'text-[#1F4D3A]' : 'text-[#6B7468]'} />
+                            <span className="block text-xs font-bold text-[#16211B]">Enterprise</span>
+                          </div>
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-purple-700 text-white">Team</span>
                         </div>
-                        <span className="text-[11px] text-[#6B7468] mt-0.5 block">14-day free access</span>
+                        <span className="text-[11px] text-[#6B7468] block">Organization & admin</span>
                       </button>
                     </div>
                   </div>
+
+                  {accountType === 'individual' ? (
+                    /* Plan Tier Selector for Individual */
+                    <div>
+                      <label className="block text-xs font-bold text-[#16211B] mb-1.5">
+                        Choose Starting Plan
+                      </label>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPlan('free')}
+                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                            selectedPlan === 'free'
+                              ? 'border-[#1F4D3A] bg-[#E6EFE8]/40 ring-1 ring-[#1F4D3A]'
+                              : 'border-[#E4E2D9] hover:border-[#1F4D3A]/40'
+                          }`}
+                        >
+                          <span className="block text-xs font-bold text-[#16211B]">Free Starter</span>
+                          <span className="text-[11px] text-[#6B7468] mt-0.5 block">$0 / month</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPlan('pro')}
+                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
+                            selectedPlan === 'pro'
+                              ? 'border-[#1F4D3A] bg-[#E6EFE8]/40 ring-1 ring-[#1F4D3A]'
+                              : 'border-[#E4E2D9] hover:border-[#1F4D3A]/40'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="block text-xs font-bold text-[#16211B]">Pro Studio</span>
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#1F4D3A] text-white">Trial</span>
+                          </div>
+                          <span className="text-[11px] text-[#6B7468] mt-0.5 block">14-day free access</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    /* Enterprise Organization Setup */
+                    <div className="p-3.5 rounded-2xl bg-[#F5F4EF] border border-[#E4E2D9] space-y-3">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEnterpriseMode('create')}
+                          className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            enterpriseMode === 'create'
+                              ? 'bg-white text-[#1F4D3A] shadow-2xs border border-[#E4E2D9]'
+                              : 'text-[#6B7468] hover:text-[#16211B]'
+                          }`}
+                        >
+                          Create Organization
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEnterpriseMode('join')}
+                          className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            enterpriseMode === 'join'
+                              ? 'bg-white text-[#1F4D3A] shadow-2xs border border-[#E4E2D9]'
+                              : 'text-[#6B7468] hover:text-[#16211B]'
+                          }`}
+                        >
+                          Join with Invite Code
+                        </button>
+                      </div>
+
+                      {enterpriseMode === 'create' ? (
+                        <div>
+                          <label className="block text-xs font-bold text-[#16211B] mb-1" htmlFor="org-name">
+                            Organization or Company Name
+                          </label>
+                          <div className="relative">
+                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#9CA39B]">
+                              <Building2 size={15} />
+                            </div>
+                            <input
+                              id="org-name"
+                              type="text"
+                              value={organizationName}
+                              onChange={(e) => setOrganizationName(e.target.value)}
+                              placeholder="e.g. Acme Corporation"
+                              className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A]"
+                            />
+                          </div>
+                          <p className="text-[10px] text-[#6B7468] mt-1">
+                            You will become the organization owner and administrator.
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="block text-xs font-bold text-[#16211B] mb-1" htmlFor="invite-code">
+                            Enterprise Invite Code
+                          </label>
+                          <div className="relative">
+                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#9CA39B]">
+                              <ShieldCheck size={15} />
+                            </div>
+                            <input
+                              id="invite-code"
+                              type="text"
+                              value={inviteCode}
+                              onChange={(e) => setInviteCode(e.target.value)}
+                              placeholder="Paste invite code from your admin"
+                              className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A]"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-name">

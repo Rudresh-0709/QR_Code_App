@@ -282,6 +282,7 @@ def test_explicit_dynamic_routes_validate_before_writing():
     with SessionLocal() as db:
         item=create_dynamic_qr(CreateDynamicQRRequest(content_type='github',content_data={'handle':'studio'},slug='phase1-direct'),req,db)
         assert item['destination_url'] == 'https://github.com/studio'
+        req=Request({'type':'http','scheme':'https','server':('example.com',443),'path':'/api/dynamic/create','root_path':'','query_string':b'','headers':[(b'x-qr-management-key',item['management_key'].encode())]})
         old=db.query(DynamicQR).filter_by(slug='phase1-direct').one().destination_url
         with pytest.raises(HTTPException):
             update_dynamic_qr('phase1-direct',UpdateDynamicQRRequest(destination_url='javascript:alert(1)'),req,db)

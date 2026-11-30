@@ -20,13 +20,17 @@ import {
   Eye,
   AlertTriangle,
   ArrowRight,
+  Lock,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { AppView } from './common/AppHeader';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSelectDynamicQR?: (qr: DynamicQRItem) => void;
   inline?: boolean;
+  onNavigate?: (view: AppView) => void;
 }
 
 export const DynamicQRManager: React.FC<Props> = ({
@@ -34,7 +38,9 @@ export const DynamicQRManager: React.FC<Props> = ({
   onClose,
   onSelectDynamicQR,
   inline = false,
+  onNavigate,
 }) => {
+  const { isAuthenticated } = useAuth();
   const [qrs, setQrs] = useState<DynamicQRItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +69,11 @@ export const DynamicQRManager: React.FC<Props> = ({
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
 
   const fetchQRs = async () => {
+    if (!isAuthenticated) {
+      setQrs([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -76,10 +87,12 @@ export const DynamicQRManager: React.FC<Props> = ({
   };
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && isAuthenticated) {
       fetchQRs();
+    } else if (!isAuthenticated) {
+      setQrs([]);
     }
-  }, [isOpen]);
+  }, [isOpen, isAuthenticated]);
 
   const handleCopyLink = (slug: string, url: string) => {
     const fullUrl = url.startsWith('http') ? url : `${window.location.origin}${url}`;
@@ -149,6 +162,13 @@ export const DynamicQRManager: React.FC<Props> = ({
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) {
+      alert('Please log in to create dynamic QR codes.');
+      onClose();
+      if (onNavigate) onNavigate('login');
+      else window.location.hash = '#/login';
+      return;
+    }
     if (!newDestUrl.trim()) return;
     setCreateSubmitting(true);
     try {
@@ -195,7 +215,15 @@ export const DynamicQRManager: React.FC<Props> = ({
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setIsCreating(!isCreating)}
+              onClick={() => {
+                if (!isAuthenticated) {
+                  onClose();
+                  if (onNavigate) onNavigate('login');
+                  else window.location.hash = '#/login';
+                  return;
+                }
+                setIsCreating(!isCreating);
+              }}
               className="flex items-center gap-1.5 px-3.5 py-2 bg-[#1F4D3A] hover:bg-[#16382B] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-[#1F4D3A]"
             >
               <Plus size={14} />
@@ -312,14 +340,53 @@ export const DynamicQRManager: React.FC<Props> = ({
 
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
-          {error && (
+          {!isAuthenticated ? (
+            <div className="py-16 text-center text-[#6B7468] border border-dashed border-[#E4E2D9] rounded-2xl bg-[#FAFAF8] px-4">
+              <div className="w-12 h-12 rounded-2xl bg-[#E6EFE8] text-[#1F4D3A] flex items-center justify-center mx-auto mb-3">
+                <Lock size={24} />
+              </div>
+              <p className="text-sm font-bold text-[#16211B]">Sign In Required</p>
+              <p className="text-xs text-[#6B7468] max-w-sm mx-auto mt-1 mb-4">
+                Dynamic QR codes and scan analytics require an account. Please sign in or register to view and manage your codes.
+              </p>
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (onNavigate) {
+                      onNavigate('login');
+                    } else {
+                      window.location.hash = '#/login';
+                    }
+                  }}
+                  className="px-4 py-2 bg-[#1F4D3A] hover:bg-[#16382B] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <span>Sign In</span>
+                  <ArrowRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (onNavigate) {
+                      onNavigate('register');
+                    } else {
+                      window.location.hash = '#/register';
+                    }
+                  }}
+                  className="px-4 py-2 bg-white text-[#16211B] border border-[#E4E2D9] hover:bg-[#F5F4EF] rounded-xl text-xs font-semibold transition-all shadow-xs cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <span>Create Account</span>
+                </button>
+              </div>
+            </div>
+          ) : error ? (
             <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-xs flex items-center gap-2">
               <AlertTriangle size={16} className="shrink-0" />
               <span>{error}</span>
             </div>
-          )}
-
-          {loading ? (
+          ) : loading ? (
             <div className="py-16 text-center text-[#6B7468] text-sm">
               <RefreshCw size={24} className="animate-spin mx-auto mb-2 text-[#1F4D3A]" />
               <span>Loading dynamic QR codes...</span>

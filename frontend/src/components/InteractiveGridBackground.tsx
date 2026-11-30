@@ -50,10 +50,12 @@ export const InteractiveGridBackground: React.FC = () => {
         centerY,
         outerRadius
       );
-      // Softer mid-tone at center
-      grad.addColorStop(0, '#3A4D40');
-      // Darker rich green-charcoal tone transitioning outward
-      grad.addColorStop(0.5, '#192620');
+      // Very light, subtle sage tone at center so text remains crisp and readable
+      grad.addColorStop(0, '#9FB3A5');
+      // Soft mid-tone transitioning outward
+      grad.addColorStop(0.35, '#5A7061');
+      // Darker rich green-charcoal tone toward edges
+      grad.addColorStop(0.68, '#192620');
       // Deep, tone-darker charcoal at the outer edges for an immersive vignette
       grad.addColorStop(1, '#09100C');
       return grad;
