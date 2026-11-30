@@ -8,6 +8,7 @@ from typing import Optional, Dict, Any
 from sqlalchemy import (
     Column,
     String,
+    Boolean,
     DateTime,
     ForeignKey,
     Index,
@@ -33,6 +34,7 @@ class User(Base):
     full_name = Column(String(120), default="", nullable=False)
     plan_tier = Column(String(30), default="free", nullable=False)  # 'free', 'pro', 'enterprise'
     api_key = Column(String(64), unique=True, index=True, nullable=False)
+    is_verified = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, nullable=False)
 
@@ -47,6 +49,7 @@ class User(Base):
             "full_name": self.full_name or self.email.split("@")[0].capitalize(),
             "plan_tier": self.plan_tier,
             "api_key": self.api_key,
+            "is_verified": getattr(self, "is_verified", True),
             "created_at": self.created_at.isoformat() if self.created_at else "",
             "updated_at": self.updated_at.isoformat() if self.updated_at else "",
         }
@@ -66,3 +69,22 @@ class UserSession(Base):
     def is_valid(self) -> bool:
         """Check if the session token has not expired."""
         return datetime.datetime.utcnow() < self.expires_at
+
+
+class PendingRegistration(Base):
+    """Pending user registration awaiting email verification."""
+    __tablename__ = "pending_registrations"
+
+    token = Column(String(64), primary_key=True, index=True)
+    email = Column(String(255), unique=True, index=True, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    salt = Column(String(64), nullable=False)
+    full_name = Column(String(120), default="", nullable=False)
+    plan_tier = Column(String(30), default="free", nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+
+    def is_valid(self) -> bool:
+        """Check if verification token has not expired."""
+        return datetime.datetime.utcnow() < self.expires_at
+

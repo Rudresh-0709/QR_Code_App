@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from typing import Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, field_validator
+import os
 import re
+import urllib.parse
 
 EMAIL_REGEX = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 from sqlalchemy.orm import Session
@@ -15,6 +18,10 @@ from app.db.saas_models import User
 from app.api.auth_deps import get_current_user, get_optional_user
 from app.services.auth_service import (
     register_user,
+    initiate_registration,
+    complete_email_verification,
+    resend_verification,
+    get_pending_registration_by_email,
     authenticate_user,
     revoke_user_session,
     regenerate_api_key,
@@ -22,8 +29,21 @@ from app.services.auth_service import (
     get_user_usage_stats,
     PLAN_QUOTAS,
 )
+from app.services.email_service import get_latest_dev_email
 
 router = APIRouter(prefix="/api/auth", tags=["SaaS Authentication"])
+
+
+def get_frontend_base_url(request: Request) -> str:
+    """Determine the originating frontend base URL for verification links."""
+    origin = request.headers.get("origin")
+    if origin:
+        return origin
+    referer = request.headers.get("referer")
+    if referer:
+        parsed = urllib.parse.urlparse(referer)
+        return f"{parsed.scheme}://{parsed.netloc}"
+    return os.getenv("FRONTEND_URL", "http://localhost:5173")
 
 
 class RegisterRequest(BaseModel):
@@ -38,6 +58,19 @@ class RegisterRequest(BaseModel):
             raise ValueError('Invalid email address format')
         return v.lower() if v else v
 
+
+class VerifyTokenRequest(BaseModel):
+    token: str = Field(..., min_length=1, description="Verification token received via email.")
+
+
+class ResendVerificationRequest(BaseModel):
+    email: str
+
+    @field_validator('email')
+    def validate_email_format(cls, v):
+        if v and not EMAIL_REGEX.match(v):
+            raise ValueError('Invalid email address format')
+        return v.lower() if v else v
 
 
 class LoginRequest(BaseModel):
@@ -55,8 +88,37 @@ class UpgradeTierRequest(BaseModel):
 
 
 @router.post("/register")
-def register(req: RegisterRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
-    """Register a new SaaS user and issue an initial session token."""
+def register(
+    req: RegisterRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Register a new SaaS user: initiates pending verification and sends email."""
+    frontend_url = get_frontend_base_url(request)
+    try:
+        pending, verification_url = initiate_registration(
+            db=db,
+            email=str(req.email),
+            password=req.password,
+            full_name=req.full_name or "",
+            plan_tier=req.plan_tier or "free",
+            frontend_base_url=frontend_url,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return {
+        "status": "pending_verification",
+        "message": "Verification email sent. Please check your inbox and verify to complete registration.",
+        "email": pending.email,
+        "full_name": pending.full_name,
+        "preview_verification_url": verification_url,
+    }
+
+
+@router.post("/register-direct")
+def register_direct(req: RegisterRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Direct registration bypassing email verification (used for internal/test harnesses)."""
     try:
         user, token = register_user(
             db=db,
@@ -76,11 +138,81 @@ def register(req: RegisterRequest, db: Session = Depends(get_db)) -> Dict[str, A
     }
 
 
+@router.post("/verify-token")
+def verify_token(req: VerifyTokenRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    """Verify email token, commit user to local database, and return authenticated session."""
+    try:
+        user, token = complete_email_verification(db=db, token=req.token.strip())
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    usage = get_user_usage_stats(db, user)
+    return {
+        "status": "verified",
+        "user": user.to_safe_dict(),
+        "token": token,
+        "usage": usage,
+        "message": "Account successfully verified and registered in the database!",
+    }
+
+
+@router.get("/verify")
+def verify_redirect(token: str, request: Request, db: Session = Depends(get_db)):
+    """Handle verification link click and redirect browser back to the frontend."""
+    frontend_url = get_frontend_base_url(request)
+    try:
+        user, session_token = complete_email_verification(db=db, token=token.strip())
+        target = f"{frontend_url.rstrip('/')}/#/verify?status=success&token={session_token}&email={urllib.parse.quote(user.email)}"
+        return RedirectResponse(url=target, status_code=303)
+    except ValueError as e:
+        target = f"{frontend_url.rstrip('/')}/#/verify?status=error&message={urllib.parse.quote(str(e))}"
+        return RedirectResponse(url=target, status_code=303)
+
+
+@router.post("/resend-verification")
+def resend_verification_endpoint(
+    req: ResendVerificationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Resend a fresh verification email for an unverified account."""
+    frontend_url = get_frontend_base_url(request)
+    try:
+        pending, verification_url = resend_verification(
+            db=db,
+            email=str(req.email),
+            frontend_base_url=frontend_url,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    return {
+        "status": "sent",
+        "message": "A new verification link has been sent to your email address.",
+        "preview_verification_url": verification_url,
+    }
+
+
+@router.get("/dev/latest-email")
+def get_latest_email(email: Optional[str] = None) -> Dict[str, Any]:
+    """Retrieve the latest sent verification email for local inspection."""
+    msg = get_latest_dev_email(email)
+    return {"email": msg}
+
+
 @router.post("/login")
 def login(req: LoginRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Authenticate user with email and password and return session token."""
-    auth_result = authenticate_user(db=db, email=str(req.email), password=req.password)
+    clean_email = str(req.email).strip().lower()
+    auth_result = authenticate_user(db=db, email=clean_email, password=req.password)
     if not auth_result:
+        # Check if user exists in pending registrations
+        pending = get_pending_registration_by_email(db, clean_email)
+        if pending:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your email has not been verified yet. Please check your inbox and click the verification link to activate your account.",
+            )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password.",

@@ -5,6 +5,9 @@ import {
   PlanTier,
   LoginPayload,
   RegisterPayload,
+  RegisterResponse,
+  ResendVerificationResponse,
+  AuthResponse,
 } from '../types/auth';
 import { authApi, getStoredToken, setStoredToken } from '../services/authApi';
 
@@ -16,7 +19,9 @@ interface AuthContextType {
   isLoading: boolean;
   error: string | null;
   login: (credentials: LoginPayload) => Promise<void>;
-  register: (payload: RegisterPayload) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<RegisterResponse>;
+  verifyToken: (token: string) => Promise<AuthResponse>;
+  resendVerification: (email: string) => Promise<ResendVerificationResponse>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   upgradePlan: (tier: PlanTier) => Promise<void>;
@@ -81,20 +86,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const register = async (payload: RegisterPayload) => {
+  const register = async (payload: RegisterPayload): Promise<RegisterResponse> => {
     setError(null);
     setIsLoading(true);
     try {
       const res = await authApi.register(payload);
-      setUser(res.user);
-      setUsage(res.usage);
-      setToken(res.token);
+      return res;
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Registration failed.';
       setError(msg);
       throw err;
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const verifyToken = async (verificationToken: string): Promise<AuthResponse> => {
+    setError(null);
+    setIsLoading(true);
+    try {
+      const res = await authApi.verifyToken(verificationToken);
+      setUser(res.user);
+      setUsage(res.usage);
+      setToken(res.token);
+      return res;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Verification failed.';
+      setError(msg);
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resendVerification = async (email: string): Promise<ResendVerificationResponse> => {
+    try {
+      return await authApi.resendVerification(email);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to resend verification email.';
+      setError(msg);
+      throw err;
     }
   };
 
@@ -158,6 +189,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         error,
         login,
         register,
+        verifyToken,
+        resendVerification,
         logout,
         refreshUser,
         upgradePlan,

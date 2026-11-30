@@ -14,18 +14,34 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AppView } from '../components/common/AppHeader';
+import { GoogleAuthButton } from '../components/common/GoogleAuthButton';
 
 interface LoginPageProps {
   onNavigate: (view: AppView) => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
-  const { login, error, clearError } = useAuth();
+  const { login, resendVerification, error, clearError } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [resendStatus, setResendStatus] = useState<string | null>(null);
+
+  const handleResendUnverified = async () => {
+    if (!email.trim()) {
+      setLocalError('Please enter your email address to receive a verification link.');
+      return;
+    }
+    try {
+      const res = await resendVerification(email.trim());
+      setResendStatus(res.message || 'Verification link sent to your email.');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to resend verification email.';
+      setResendStatus(msg);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +60,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
     setIsSubmitting(true);
     try {
       await login({ email: email.trim(), password });
-      onNavigate('studio');
+      onNavigate('campaigns');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Login failed. Please check credentials.';
       setLocalError(msg);
@@ -61,7 +77,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
     setIsSubmitting(true);
     try {
       await login({ email: 'demo@qrstudio.com', password: 'password123' });
-      onNavigate('studio');
+      onNavigate('campaigns');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Demo login failed.';
       setLocalError(msg);
@@ -158,11 +174,40 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onNavigate }) => {
               </button>
             </div>
 
+            {/* Google Sign In Option */}
+            <GoogleAuthButton mode="signin" className="mb-5" />
+
+            {/* Divider */}
+            <div className="relative flex py-1 items-center mb-5">
+              <div className="flex-grow border-t border-[#E4E2D9]"></div>
+              <span className="flex-shrink mx-3 text-[11px] font-semibold text-[#6B7468] uppercase tracking-wider">
+                Or sign in with email
+              </span>
+              <div className="flex-grow border-t border-[#E4E2D9]"></div>
+            </div>
+
             {/* Error Notification */}
             {displayError && (
-              <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-                <AlertCircle size={15} className="shrink-0" />
-                <span>{displayError}</span>
+              <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex flex-col gap-1.5">
+                <div className="flex items-center gap-2">
+                  <AlertCircle size={15} className="shrink-0" />
+                  <span>{displayError}</span>
+                </div>
+                {displayError.toLowerCase().includes('verified') && (
+                  <button
+                    type="button"
+                    onClick={handleResendUnverified}
+                    className="text-left font-bold text-[#1F4D3A] hover:underline cursor-pointer text-[11px] mt-1"
+                  >
+                    Click here to resend your verification email &rarr;
+                  </button>
+                )}
+              </div>
+            )}
+
+            {resendStatus && (
+              <div className="mb-5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                {resendStatus}
               </div>
             )}
 

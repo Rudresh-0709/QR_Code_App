@@ -11,6 +11,19 @@ import {
 
 const API_BASE = ''; // Uses Vite proxy in development or relative path in production
 
+const getAuthHeaders = (): Record<string, string> => {
+  const headers: Record<string, string> = {};
+  try {
+    const token = localStorage.getItem('qrstudio_auth_token');
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return headers;
+};
+
 export class QRLogoApiError extends Error {
   statusCode?: number;
   details?: unknown;
@@ -462,7 +475,7 @@ export const qrLogoApi = {
   }): Promise<DynamicQRItem> {
     const res = await fetch(`${API_BASE}/api/dynamic/create`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -476,7 +489,9 @@ export const qrLogoApi = {
    * List all dynamic QR codes created on the instance.
    */
   async listDynamicQRs(): Promise<DynamicQRItem[]> {
-    const res = await fetch(`${API_BASE}/api/dynamic/list`);
+    const res = await fetch(`${API_BASE}/api/dynamic/list`, {
+      headers: getAuthHeaders(),
+    });
     if (!res.ok) {
       throw new QRLogoApiError('Failed to list dynamic QR codes', res.status);
     }
@@ -487,7 +502,9 @@ export const qrLogoApi = {
    * Get single dynamic QR metadata.
    */
   async getDynamicQR(slug: string): Promise<DynamicQRItem> {
-    const res = await fetch(`${API_BASE}/api/dynamic/${slug}`);
+    const res = await fetch(`${API_BASE}/api/dynamic/${slug}`, {
+      headers: getAuthHeaders(),
+    });
     if (!res.ok) {
       throw new QRLogoApiError(`Failed to fetch dynamic QR '${slug}'`, res.status);
     }
@@ -510,7 +527,7 @@ export const qrLogoApi = {
   ): Promise<DynamicQRItem> {
     const res = await fetch(`${API_BASE}/api/dynamic/${slug}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
       body: JSON.stringify(payload),
     });
     if (!res.ok) {

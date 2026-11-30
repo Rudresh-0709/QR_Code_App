@@ -2,6 +2,8 @@ import {
   AuthResponse,
   LoginPayload,
   RegisterPayload,
+  RegisterResponse,
+  ResendVerificationResponse,
   ProfileUpdatePayload,
   User,
   UsageStats,
@@ -44,9 +46,9 @@ const getAuthHeaders = (): Record<string, string> => {
 
 export const authApi = {
   /**
-   * Register a new user account and save the issued token.
+   * Initiate new user registration and dispatch verification email.
    */
-  async register(payload: RegisterPayload): Promise<AuthResponse> {
+  async register(payload: RegisterPayload): Promise<RegisterResponse> {
     const res = await fetch(`${API_BASE}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -57,9 +59,43 @@ export const authApi = {
     if (!res.ok) {
       throw new Error(data.detail || 'Registration failed.');
     }
+    return data;
+  },
+
+  /**
+   * Verify email verification token, save user to database, and store issued session.
+   */
+  async verifyToken(token: string): Promise<AuthResponse> {
+    const res = await fetch(`${API_BASE}/api/auth/verify-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.detail || 'Email verification failed.');
+    }
 
     if (data.token) {
       setStoredToken(data.token);
+    }
+    return data;
+  },
+
+  /**
+   * Resend a fresh verification email.
+   */
+  async resendVerification(email: string): Promise<ResendVerificationResponse> {
+    const res = await fetch(`${API_BASE}/api/auth/resend-verification`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.detail || 'Failed to resend verification email.');
     }
     return data;
   },

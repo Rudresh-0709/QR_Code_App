@@ -68,6 +68,11 @@ def init_db():
                     conn.exec_driver_sql("ALTER TABLE dynamic_qrs ADD COLUMN content_data TEXT")
                 if "user_id" not in col_names:
                     conn.exec_driver_sql("ALTER TABLE dynamic_qrs ADD COLUMN user_id VARCHAR(32) REFERENCES users(id)")
+
+                user_res = conn.exec_driver_sql("PRAGMA table_info(users)").fetchall()
+                user_cols = [r[1] for r in user_res]
+                if "is_verified" not in user_cols:
+                    conn.exec_driver_sql("ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT 1")
                 conn.commit()
             except Exception as e:
                 print(f"[DB Schema Check Notice]: {e}")

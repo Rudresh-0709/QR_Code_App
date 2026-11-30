@@ -14,13 +14,14 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { PlanTier } from '../types/auth';
 import { AppView } from '../components/common/AppHeader';
+import { GoogleAuthButton } from '../components/common/GoogleAuthButton';
 
 interface RegisterPageProps {
   onNavigate: (view: AppView) => void;
 }
 
 export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
-  const { register, error, clearError } = useAuth();
+  const { register, resendVerification, error, clearError } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,6 +31,13 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  // Email verification state
+  const [isVerificationSent, setIsVerificationSent] = useState(false);
+  const [sentEmail, setSentEmail] = useState('');
+  const [previewVerificationUrl, setPreviewVerificationUrl] = useState<string | null>(null);
+  const [resendStatus, setResendStatus] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,18 +63,39 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
 
     setIsSubmitting(true);
     try {
-      await register({
+      const res = await register({
         email: email.trim(),
         password,
         full_name: fullName.trim() || undefined,
         plan_tier: selectedPlan,
       });
-      onNavigate('studio');
+
+      setSentEmail(res.email || email.trim());
+      setPreviewVerificationUrl(res.preview_verification_url || null);
+      setIsVerificationSent(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Registration failed.';
       setLocalError(msg);
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleResendEmail = async () => {
+    if (!sentEmail) return;
+    setIsResending(true);
+    setResendStatus(null);
+    try {
+      const res = await resendVerification(sentEmail);
+      setResendStatus(res.message || 'Fresh verification link has been sent!');
+      if (res.preview_verification_url) {
+        setPreviewVerificationUrl(res.preview_verification_url);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to resend email.';
+      setResendStatus(msg);
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -120,204 +149,297 @@ export const RegisterPage: React.FC<RegisterPageProps> = ({ onNavigate }) => {
           </div>
 
           <div className="mt-8 pt-6 border-t border-white/15 text-emerald-200/80 text-[11px]">
-            No credit card required. Upgrade or downgrade anytime from your account settings.
+            No credit card required. Connects with your local database server upon email verification.
           </div>
         </div>
 
-        {/* Right Side: Register Form */}
+        {/* Right Side: Register Form or Verification Screen */}
         <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-center bg-white">
           <div className="max-w-md w-full mx-auto">
-            <div className="mb-6">
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-[#16211B] tracking-tight">
-                Create your account
-              </h1>
-              <p className="text-xs sm:text-sm text-[#6B7468] mt-1.5">
-                Start creating custom branded QR codes and tracking campaigns in seconds.
-              </p>
-            </div>
+            {isVerificationSent ? (
+              /* Verification Sent Confirmation Screen */
+              <div className="py-2 text-center animate-fade-in">
+                <div className="w-16 h-16 rounded-full bg-[#E6EFE8] text-[#1F4D3A] flex items-center justify-center mx-auto mb-4 shadow-2xs ring-4 ring-[#E6EFE8]/50">
+                  <Mail size={32} />
+                </div>
 
-            {/* Error Notification */}
-            {displayError && (
-              <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-                <AlertCircle size={15} className="shrink-0" />
-                <span>{displayError}</span>
-              </div>
-            )}
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E6EFE8] text-[#1F4D3A] text-xs font-bold mb-3">
+                  <Sparkles size={13} className="text-amber-500 fill-current" />
+                  <span>Verification Email Sent</span>
+                </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Plan Tier Selector */}
-              <div>
-                <label className="block text-xs font-bold text-[#16211B] mb-1.5">
-                  Choose Starting Plan
-                </label>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPlan('free')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      selectedPlan === 'free'
-                        ? 'border-[#1F4D3A] bg-[#E6EFE8]/40 ring-1 ring-[#1F4D3A]'
-                        : 'border-[#E4E2D9] hover:border-[#1F4D3A]/40'
-                    }`}
-                  >
-                    <span className="block text-xs font-bold text-[#16211B]">Free Starter</span>
-                    <span className="text-[11px] text-[#6B7468] mt-0.5 block">$0 / month</span>
-                  </button>
+                <h2 className="text-2xl font-extrabold text-[#16211B] tracking-tight">
+                  Check your inbox
+                </h2>
+                <p className="text-xs sm:text-sm text-[#6B7468] mt-2 max-w-sm mx-auto leading-relaxed">
+                  We sent an email verification link to <strong className="text-[#16211B]">{sentEmail}</strong>.
+                  Please open your mail and press verify to complete your registration in the database.
+                </p>
 
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPlan('pro')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
-                      selectedPlan === 'pro'
-                        ? 'border-[#1F4D3A] bg-[#E6EFE8]/40 ring-1 ring-[#1F4D3A]'
-                        : 'border-[#E4E2D9] hover:border-[#1F4D3A]/40'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="block text-xs font-bold text-[#16211B]">Pro Studio</span>
-                      <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#1F4D3A] text-white">Trial</span>
+                {previewVerificationUrl && (
+                  <div className="mt-6 p-4 rounded-2xl bg-[#E6EFE8]/70 border border-[#1F4D3A]/20 text-left">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-[#1F4D3A] mb-1">
+                      <Zap size={14} className="fill-current text-amber-500" />
+                      <span>Instant Local Testing</span>
                     </div>
-                    <span className="text-[11px] text-[#6B7468] mt-0.5 block">14-day free access</span>
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-name">
-                  Full Name
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA39B]">
-                    <UserIcon size={16} />
-                  </div>
-                  <input
-                    id="register-name"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Jane Doe"
-                    autoComplete="name"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/15 transition-all"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-email">
-                  Work or Personal Email
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA39B]">
-                    <Mail size={16} />
-                  </div>
-                  <input
-                    id="register-email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="jane@company.com"
-                    autoComplete="email"
-                    required
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/15 transition-all"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-password">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA39B]">
-                      <Lock size={16} />
-                    </div>
-                    <input
-                      id="register-password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min. 6 chars"
-                      autoComplete="new-password"
-                      required
-                      className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/15 transition-all"
-                    />
+                    <p className="text-[11px] text-[#425048] mb-3 leading-snug">
+                      In local development, you can click below to simulate opening the email link:
+                    </p>
                     <button
                       type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute inset-y-0 right-0 pr-3 flex items-center text-[#9CA39B] hover:text-[#16211B] cursor-pointer"
+                      onClick={() => {
+                        const tokenMatch = previewVerificationUrl.match(/token=([^&]+)/);
+                        if (tokenMatch && tokenMatch[1]) {
+                          window.location.hash = `#/verify?token=${tokenMatch[1]}`;
+                        } else {
+                          window.location.href = previewVerificationUrl;
+                        }
+                      }}
+                      className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-2xs flex items-center justify-center gap-2 cursor-pointer transition-all"
                     >
-                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                      <span>Verify Account Now (Local Dev Link) &rarr;</span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-8 pt-6 border-t border-[#E4E2D9] space-y-3">
+                  <button
+                    type="button"
+                    disabled={isResending}
+                    onClick={handleResendEmail}
+                    className="text-xs font-semibold text-[#1F4D3A] hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    {isResending ? 'Resending verification email...' : 'Didn’t receive the email? Resend verification link'}
+                  </button>
+
+                  {resendStatus && (
+                    <p className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2 font-medium">
+                      {resendStatus}
+                    </p>
+                  )}
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsVerificationSent(false);
+                        setLocalError(null);
+                      }}
+                      className="text-xs text-[#6B7468] hover:text-[#16211B] cursor-pointer"
+                    >
+                      &larr; Use a different email address
                     </button>
                   </div>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-confirm-password">
-                    Confirm Password
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA39B]">
-                      <Lock size={16} />
-                    </div>
-                    <input
-                      id="register-confirm-password"
-                      type={showPassword ? 'text' : 'password'}
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Repeat password"
-                      autoComplete="new-password"
-                      required
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/15 transition-all"
-                    />
-                  </div>
+              </div>
+            ) : (
+              /* Registration Form Screen */
+              <>
+                <div className="mb-6">
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-[#16211B] tracking-tight">
+                    Create your account
+                  </h1>
+                  <p className="text-xs sm:text-sm text-[#6B7468] mt-1.5">
+                    Choose Google or custom email sign up to connect with your account.
+                  </p>
                 </div>
-              </div>
 
-              <div className="flex items-start pt-1">
-                <input
-                  id="agree-terms"
-                  type="checkbox"
-                  checked={agreeTerms}
-                  onChange={(e) => setAgreeTerms(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 rounded text-[#1F4D3A] border-[#E4E2D9] focus:ring-[#1F4D3A]"
-                />
-                <label htmlFor="agree-terms" className="ml-2 block text-xs text-[#6B7468] leading-tight">
-                  I agree to the Terms of Service and Privacy Policy.
-                </label>
-              </div>
+                {/* Google Sign Up Button */}
+                <GoogleAuthButton mode="signup" className="mb-5" />
 
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    <span>Creating your account...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Complete Free Registration</span>
-                    <ArrowRight size={15} />
-                  </>
+                {/* Divider */}
+                <div className="relative flex py-1 items-center mb-5">
+                  <div className="flex-grow border-t border-[#E4E2D9]"></div>
+                  <span className="flex-shrink mx-3 text-[11px] font-semibold text-[#6B7468] uppercase tracking-wider">
+                    Or register with email
+                  </span>
+                  <div className="flex-grow border-t border-[#E4E2D9]"></div>
+                </div>
+
+                {/* Error Notification */}
+                {displayError && (
+                  <div className="mb-5 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span>{displayError}</span>
+                  </div>
                 )}
-              </button>
-            </form>
 
-            <div className="mt-8 pt-6 border-t border-[#E4E2D9] text-center">
-              <p className="text-xs text-[#6B7468]">
-                Already have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => onNavigate('login')}
-                  className="font-bold text-[#1F4D3A] hover:underline cursor-pointer"
-                >
-                  Sign in here
-                </button>
-              </p>
-            </div>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {/* Plan Tier Selector */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#16211B] mb-1.5">
+                      Choose Starting Plan
+                    </label>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPlan('free')}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          selectedPlan === 'free'
+                            ? 'border-[#1F4D3A] bg-[#E6EFE8]/40 ring-1 ring-[#1F4D3A]'
+                            : 'border-[#E4E2D9] hover:border-[#1F4D3A]/40'
+                        }`}
+                      >
+                        <span className="block text-xs font-bold text-[#16211B]">Free Starter</span>
+                        <span className="text-[11px] text-[#6B7468] mt-0.5 block">$0 / month</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPlan('pro')}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer relative ${
+                          selectedPlan === 'pro'
+                            ? 'border-[#1F4D3A] bg-[#E6EFE8]/40 ring-1 ring-[#1F4D3A]'
+                            : 'border-[#E4E2D9] hover:border-[#1F4D3A]/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="block text-xs font-bold text-[#16211B]">Pro Studio</span>
+                          <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-[#1F4D3A] text-white">Trial</span>
+                        </div>
+                        <span className="text-[11px] text-[#6B7468] mt-0.5 block">14-day free access</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-name">
+                      Full Name
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA39B]">
+                        <UserIcon size={16} />
+                      </div>
+                      <input
+                        id="register-name"
+                        type="text"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Jane Doe"
+                        autoComplete="name"
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/15 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-email">
+                      Work or Personal Email
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA39B]">
+                        <Mail size={16} />
+                      </div>
+                      <input
+                        id="register-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="jane@company.com"
+                        autoComplete="email"
+                        required
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/15 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-password">
+                        Password
+                      </label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA39B]">
+                          <Lock size={16} />
+                        </div>
+                        <input
+                          id="register-password"
+                          type={showPassword ? 'text' : 'password'}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Min. 6 chars"
+                          autoComplete="new-password"
+                          required
+                          className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/15 transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute inset-y-0 right-0 pr-3 flex items-center text-[#9CA39B] hover:text-[#16211B] cursor-pointer"
+                        >
+                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#16211B] mb-1.5" htmlFor="register-confirm-password">
+                        Confirm Password
+                      </label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#9CA39B]">
+                          <Lock size={16} />
+                        </div>
+                        <input
+                          id="register-confirm-password"
+                          type={showPassword ? 'text' : 'password'}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Repeat password"
+                          autoComplete="new-password"
+                          required
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E4E2D9] bg-white text-xs sm:text-sm text-[#16211B] placeholder-[#9CA39B] focus:outline-none focus:border-[#1F4D3A] focus:ring-2 focus:ring-[#1F4D3A]/15 transition-all"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start pt-1">
+                    <input
+                      id="agree-terms"
+                      type="checkbox"
+                      checked={agreeTerms}
+                      onChange={(e) => setAgreeTerms(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded text-[#1F4D3A] border-[#E4E2D9] focus:ring-[#1F4D3A]"
+                    />
+                    <label htmlFor="agree-terms" className="ml-2 block text-xs text-[#6B7468] leading-tight">
+                      I agree to the Terms of Service and Privacy Policy.
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full mt-2 py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-[#1F4D3A] hover:bg-[#183F2F] text-white shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>Sending Verification Email...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Submit Registration &amp; Verify Email</span>
+                        <ArrowRight size={15} />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="mt-8 pt-6 border-t border-[#E4E2D9] text-center">
+                  <p className="text-xs text-[#6B7468]">
+                    Already have an account?{' '}
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('login')}
+                      className="font-bold text-[#1F4D3A] hover:underline cursor-pointer"
+                    >
+                      Sign in here
+                    </button>
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

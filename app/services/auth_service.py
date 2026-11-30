@@ -8,8 +8,9 @@ import secrets
 from typing import Optional, Tuple, Dict, Any
 from sqlalchemy.orm import Session
 
-from app.db.saas_models import User, UserSession
+from app.db.saas_models import User, UserSession, PendingRegistration
 from app.db.models import DynamicQR, ScanEvent
+from app.services.email_service import send_verification_email
 
 SESSION_DURATION_DAYS = 30
 
@@ -100,6 +101,127 @@ def revoke_user_session(db: Session, token: str) -> bool:
 def get_user_by_email(db: Session, email: str) -> Optional[User]:
     """Retrieve user by normalized email address."""
     return db.query(User).filter(User.email == email.strip().lower()).first()
+
+
+def get_pending_registration_by_email(db: Session, email: str) -> Optional[PendingRegistration]:
+    """Retrieve unexpired pending registration by email."""
+    clean_email = email.strip().lower()
+    pending = db.query(PendingRegistration).filter(PendingRegistration.email == clean_email).first()
+    if pending and pending.is_valid():
+        return pending
+    if pending and not pending.is_valid():
+        db.delete(pending)
+        db.commit()
+    return None
+
+
+def initiate_registration(
+    db: Session,
+    email: str,
+    password: str,
+    full_name: str = "",
+    plan_tier: str = "free",
+    frontend_base_url: str = "http://localhost:5173",
+) -> Tuple[PendingRegistration, str]:
+    """Validate details, stage pending registration in local database, and dispatch verification email."""
+    clean_email = email.strip().lower()
+    if get_user_by_email(db, clean_email):
+        raise ValueError("An account with this email address already exists. Please sign in instead.")
+
+    # Clean existing pending registration if present
+    existing_pendings = db.query(PendingRegistration).filter(PendingRegistration.email == clean_email).all()
+    for p in existing_pendings:
+        db.delete(p)
+    db.commit()
+
+    hashed, salt = hash_password(password)
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.datetime.utcnow() + datetime.timedelta(hours=24)
+    tier = plan_tier if plan_tier in PLAN_QUOTAS else "free"
+
+    pending = PendingRegistration(
+        token=token,
+        email=clean_email,
+        hashed_password=hashed,
+        salt=salt,
+        full_name=full_name.strip(),
+        plan_tier=tier,
+        expires_at=expires_at,
+    )
+    db.add(pending)
+    db.commit()
+    db.refresh(pending)
+
+    clean_base = frontend_base_url.rstrip("/")
+    verification_url = f"{clean_base}/#/verify?token={token}"
+
+    send_verification_email(
+        email=clean_email,
+        full_name=pending.full_name,
+        verification_url=verification_url,
+    )
+
+    return pending, verification_url
+
+
+def complete_email_verification(db: Session, token: str) -> Tuple[User, str]:
+    """Verify email token, create user in database, issue session token, and clean up pending record."""
+    pending = db.query(PendingRegistration).filter(PendingRegistration.token == token).first()
+    if not pending:
+        raise ValueError("Invalid verification link or token not found.")
+
+    if not pending.is_valid():
+        db.delete(pending)
+        db.commit()
+        raise ValueError("Verification link has expired. Please sign up again.")
+
+    # Ensure no race condition with duplicate user email
+    if get_user_by_email(db, pending.email):
+        db.delete(pending)
+        db.commit()
+        raise ValueError("This email address has already been verified and registered. Please log in.")
+
+    # Register user in database
+    api_key = generate_api_key()
+    user = User(
+        email=pending.email,
+        hashed_password=pending.hashed_password,
+        salt=pending.salt,
+        full_name=pending.full_name,
+        plan_tier=pending.plan_tier if pending.plan_tier in PLAN_QUOTAS else "free",
+        api_key=api_key,
+        is_verified=True,
+    )
+    db.add(user)
+    db.delete(pending)
+    db.commit()
+    db.refresh(user)
+
+    session_token = create_user_session(db, user)
+    return user, session_token
+
+
+def resend_verification(
+    db: Session,
+    email: str,
+    frontend_base_url: str = "http://localhost:5173",
+) -> Tuple[PendingRegistration, str]:
+    """Resend a new verification email for an active pending registration."""
+    clean_email = email.strip().lower()
+    pending = db.query(PendingRegistration).filter(PendingRegistration.email == clean_email).first()
+    if not pending:
+        raise ValueError("No pending registration found for this email address.")
+
+    new_token = secrets.token_urlsafe(32)
+    pending.token = new_token
+    pending.expires_at = datetime.datetime.utcnow() + datetime.timedelta(hours=24)
+    db.commit()
+    db.refresh(pending)
+
+    clean_base = frontend_base_url.rstrip("/")
+    verification_url = f"{clean_base}/#/verify?token={new_token}"
+    send_verification_email(clean_email, pending.full_name, verification_url)
+    return pending, verification_url
 
 
 def get_user_by_session_token(db: Session, token: str) -> Optional[User]:

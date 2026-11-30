@@ -141,8 +141,8 @@ def list_dynamic_qrs(
     """List all dynamic QR codes with their current scan counts."""
     base_url = str(request.base_url).rstrip("/")
     query = db.query(DynamicQR)
-    if mine_only and current_user:
-        query = query.filter(DynamicQR.user_id == current_user.id)
+    if current_user:
+        query = query.filter((DynamicQR.user_id == current_user.id) | (DynamicQR.user_id.is_(None)))
     qrs = query.order_by(DynamicQR.created_at.desc()).all()
     return [qr.to_dict(base_url) for qr in qrs]
 

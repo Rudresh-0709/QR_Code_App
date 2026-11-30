@@ -10,6 +10,7 @@ export interface User {
   full_name: string;
   plan_tier: PlanTier;
   api_key: string;
+  is_verified?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -31,6 +32,29 @@ export interface AuthResponse {
   user: User;
   token: string;
   usage: UsageStats;
+  message?: string;
+}
+
+export interface RegisterResponse {
+  status: string;
+  message: string;
+  email: string;
+  full_name?: string;
+  preview_verification_url?: string;
+}
+
+export interface VerifyTokenResponse {
+  status: string;
+  user: User;
+  token: string;
+  usage: UsageStats;
+  message: string;
+}
+
+export interface ResendVerificationResponse {
+  status: string;
+  message: string;
+  preview_verification_url?: string;
 }
 
 export interface RegisterPayload {

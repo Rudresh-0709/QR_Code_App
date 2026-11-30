@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { getStoredToken } from './services/authApi';
 import { AppHeader, AppView } from './components/common/AppHeader';
 import { AppFooter } from './components/common/AppFooter';
 import { QRCodeLogoPage } from './pages/QRCodeLogoPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { PricingPage } from './pages/PricingPage';
 import { AccountPage } from './pages/AccountPage';
 import { DynamicCampaignsPage } from './pages/DynamicCampaignsPage';
@@ -12,7 +14,15 @@ import { qrLogoApi } from './services/qrLogoApi';
 import { InteractiveGridBackground } from './components/InteractiveGridBackground';
 
 const AppContent: React.FC = () => {
-  const [currentView, setCurrentView] = useState<AppView>('studio');
+  const { isAuthenticated, isLoading } = useAuth();
+  const [currentView, setCurrentView] = useState<AppView>(() => {
+    const rawHash = window.location.hash.replace('#/', '').replace('#', '').trim().toLowerCase();
+    const hash = rawHash.split('?')[0];
+    if (['studio', 'campaigns', 'pricing', 'account', 'login', 'register', 'verify'].includes(hash)) {
+      return hash as AppView;
+    }
+    return getStoredToken() ? 'campaigns' : 'studio';
+  });
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -20,11 +30,12 @@ const AppContent: React.FC = () => {
   // Sync with window.location.hash for shareable URLs and browser navigation
   useEffect(() => {
     const parseHash = (): AppView => {
-      const hash = window.location.hash.replace('#/', '').replace('#', '').trim().toLowerCase();
-      if (['studio', 'campaigns', 'pricing', 'account', 'login', 'register'].includes(hash)) {
+      const rawHash = window.location.hash.replace('#/', '').replace('#', '').trim().toLowerCase();
+      const hash = rawHash.split('?')[0];
+      if (['studio', 'campaigns', 'pricing', 'account', 'login', 'register', 'verify'].includes(hash)) {
         return hash as AppView;
       }
-      return 'studio';
+      return getStoredToken() ? 'campaigns' : 'studio';
     };
 
     setCurrentView(parseHash());
@@ -37,6 +48,17 @@ const AppContent: React.FC = () => {
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  // When user is confirmed authenticated on visit/login, direct them to their dynamic campaigns first
+  useEffect(() => {
+    if (!isLoading && isAuthenticated) {
+      const rawHash = window.location.hash.replace('#/', '').replace('#', '').trim().toLowerCase();
+      const hash = rawHash.split('?')[0];
+      if (!hash || hash === 'login' || hash === 'register') {
+        navigateTo('campaigns');
+      }
+    }
+  }, [isAuthenticated, isLoading]);
 
   // Health check polling
   useEffect(() => {
@@ -113,6 +135,10 @@ const AppContent: React.FC = () => {
 
           {currentView === 'register' && (
             <RegisterPage onNavigate={navigateTo} />
+          )}
+
+          {currentView === 'verify' && (
+            <VerifyEmailPage onNavigate={navigateTo} />
           )}
         </main>
 
