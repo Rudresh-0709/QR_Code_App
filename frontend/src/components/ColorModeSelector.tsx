@@ -1,6 +1,7 @@
 import React from 'react';
 import { ColorMode, CustomColorType, GradientStop, GradientType } from '../types/qrLogo';
 import { ColorWheelPicker } from './ColorWheelPicker';
+import { HexColorInput } from './HexColorInput';
 import { GradientEditor } from './GradientEditor';
 import { Palette, Image as ImageIcon, Sliders, ShieldCheck, RefreshCw } from 'lucide-react';
 
@@ -16,12 +17,16 @@ interface ColorModeSelectorProps {
   originalColorContrast: number;
   originalColorSmoothing: number;
   hasLogo: boolean;
+  eyeFrameColor?: string;
+  eyeBallColor?: string;
   onColorModeChange: (mode: ColorMode) => void;
   onCustomColorTypeChange: (type: CustomColorType) => void;
   onSolidColorChange: (color: string) => void;
   onGradientTypeChange: (type: GradientType) => void;
   onGradientAngleChange: (angle: number) => void;
   onGradientStopsChange: (stops: GradientStop[]) => void;
+  onEyeFrameColorChange?: (color: string) => void;
+  onEyeBallColorChange?: (color: string) => void;
   onOriginalColorParamsChange: (params: {
     saturation?: number;
     brightness?: number;
@@ -42,12 +47,16 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
   originalColorContrast,
   originalColorSmoothing,
   hasLogo,
+  eyeFrameColor,
+  eyeBallColor,
   onColorModeChange,
   onCustomColorTypeChange,
   onSolidColorChange,
   onGradientTypeChange,
   onGradientAngleChange,
   onGradientStopsChange,
+  onEyeFrameColorChange,
+  onEyeBallColorChange,
   onOriginalColorParamsChange,
 }) => {
   return (
@@ -235,6 +244,59 @@ export const ColorModeSelector: React.FC<ColorModeSelectorProps> = ({
               onAngleChange={onGradientAngleChange}
             />
           )}
+
+          {/* Unified Eye Color Section (Single bar, no presets, sets both frame & ball) */}
+          <div className="p-4 bg-white rounded-2xl border border-[#E4E2D9] shadow-xs space-y-3 mt-3">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-bold text-[#6B7468] uppercase tracking-wider">
+                Eye Color (Corners)
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  onEyeFrameColorChange?.('');
+                  onEyeBallColorChange?.('');
+                }}
+                className="text-xs text-[#1F4D3A] hover:underline font-semibold cursor-pointer"
+                title="Clear override to match module foreground"
+              >
+                Link to Palette
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#16211B] mb-1.5">
+                Corner Eyes Color
+              </label>
+              <div className="flex items-center gap-2 p-1.5 bg-[#FAFAF8] border border-[#E4E2D9] rounded-xl shadow-2xs">
+                <label className="relative w-8 h-8 rounded-lg overflow-hidden shrink-0 cursor-pointer border border-[#E4E2D9] shadow-2xs">
+                  <input
+                    type="color"
+                    value={eyeFrameColor || eyeBallColor || solidColor || '#1F3D25'}
+                    onChange={(e) => {
+                      onEyeFrameColorChange?.(e.target.value);
+                      onEyeBallColorChange?.(e.target.value);
+                    }}
+                    className="absolute -top-4 -left-4 w-16 h-16 cursor-pointer"
+                  />
+                  <span
+                    className="absolute inset-0 rounded-lg pointer-events-none"
+                    style={{ backgroundColor: eyeFrameColor || eyeBallColor || solidColor || '#1F3D25' }}
+                  />
+                </label>
+                <HexColorInput
+                  aria-label="Corner eyes hex color"
+                  value={eyeFrameColor || eyeBallColor || ''}
+                  placeholder="Matches modules"
+                  onColorChange={(val) => {
+                    onEyeFrameColorChange?.(val);
+                    onEyeBallColorChange?.(val);
+                  }}
+                  className="w-full bg-transparent text-xs text-[#16211B] font-mono font-medium uppercase focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

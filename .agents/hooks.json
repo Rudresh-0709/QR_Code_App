@@ -1,0 +1,12 @@
+{
+  "agent-bridge-on-stop": {
+    "enabled": true,
+    "Stop": [
+      {
+        "type": "command",
+        "command": "C:\\Python314\\python.exe C:\\Devtools\\agent-bridge-starter\\bridge.py hook-stop --project C:\\Users\\chauh\\Documents\\antigravity\\focused-bell",
+        "timeout": 10
+      }
+    ]
+  }
+}

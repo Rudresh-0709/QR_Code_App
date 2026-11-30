@@ -1,0 +1,53 @@
+import { build } from 'esbuild';
+import { mkdtemp, writeFile, readFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const folder = await mkdtemp(join(tmpdir(), 'qrstudio-card-export-'));
+const python = process.env.QRSTUDIO_TEST_PYTHON || '../.venv/Scripts/python.exe';
+const bundle = await build({ entryPoints: ['tests/card-export.browser.ts'], bundle: true, platform: 'browser', format: 'iife', write: false, define: { 'import.meta.env': '{}' } });
+const source = bundle.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const cssFolder = process.env.QRSTUDIO_TEST_CSS_DIR || 'dist/assets';
+const cssFile = (await readdir(cssFolder)).find(name => name.endsWith('.css'));
+if (!cssFile) throw new Error('Build CSS not found');
+const css = await readFile(join(cssFolder, cssFile), 'utf8');
+const file = join(folder, 'fixture.html');
+await writeFile(file, `<!doctype html><html><head><style>${css}</style></head><body><div id="result">RUNNING</div><div style="position:relative;overflow:hidden;width:500px;height:300px"><div style="position:absolute;left:-9999px;top:0"><div id="front"></div><div id="back"></div></div></div><script>window.onerror=(m)=>document.getElementById('result').textContent='ERROR: '+m;window.onunhandledrejection=(e)=>document.getElementById('result').textContent='ERROR: '+e.reason;</script><script>${source}</script></body></html>`);
+const chrome = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const modulePath = process.env.PLAYWRIGHT_MODULE_PATH;
+const { chromium } = modulePath ? await import(pathToFileURL(modulePath).href) : await import('playwright-core');
+const browser = await chromium.launch({ headless: true, executablePath: chrome, args: ['--allow-file-access-from-files'] });
+try {
+  const page = await browser.newPage();
+  await page.exposeFunction('testConvert', async data => {
+    const input = join(folder, 'conversion.png');
+    const output = join(folder, 'conversion.jpg');
+    await writeFile(input, Buffer.from(data));
+    const conversion = spawnSync(python, ['-c', 'from PIL import Image; import sys; a=Image.open(sys.argv[1]).convert("RGBA"); b=Image.new("RGB",a.size,"white"); b.paste(a,mask=a.getchannel("A")); b.convert("CMYK").save(sys.argv[2],"JPEG",quality=100,subsampling=0)', input, output], { encoding: 'utf8' });
+    if (conversion.status !== 0) throw new Error(conversion.stderr);
+    return Array.from(await readFile(output));
+  });
+  await page.goto(pathToFileURL(file).href);
+  await page.waitForFunction(() => document.getElementById('result')?.textContent !== 'RUNNING', { timeout: 30000 });
+  const result = await page.locator('#result').innerText();
+  if (result !== 'PASS') throw new Error(result);
+  const png = await page.evaluate(() => window.testCapturedBack);
+  const pngPath = join(folder, 'card-back.png');
+  await writeFile(pngPath, Buffer.from(png.split(',')[1], 'base64'));
+  const scan = spawnSync(python, ['-c', 'from PIL import Image; from pyzbar.pyzbar import decode; import sys; decoded=decode(Image.open(sys.argv[1])); assert any(x.data.decode()=="https://example.com/contact" for x in decoded), "Captured QR did not decode"', pngPath], { encoding: 'utf8' });
+  if (scan.status !== 0) throw new Error(scan.stderr || 'Captured QR did not decode');
+  const pdfPath = join(folder, 'card.pdf');
+  await writeFile(pdfPath, Buffer.from(await page.evaluate(() => window.testPdf)));
+  const info = spawnSync('pdfinfo', [pdfPath], { encoding: 'utf8' });
+  const size = info.stdout?.match(/Page size:\s+([\d.]+) x ([\d.]+) pts/);
+  const expectedWidth = (88.9 + 2 * 3.175 + 16) * 72 / 25.4;
+  const expectedHeight = (50.8 + 2 * 3.175 + 16) * 72 / 25.4;
+  if (info.status !== 0 || !size || Math.abs(Number(size[1]) - expectedWidth) > 0.1 || Math.abs(Number(size[2]) - expectedHeight) > 0.1) throw new Error('Unexpected PDF page dimensions or bleed');
+  const rendered = spawnSync('pdftoppm', ['-f', '2', '-l', '2', '-r', '300', '-png', '-singlefile', pdfPath, join(folder, 'pdf-back')], { encoding: 'utf8' });
+  if (rendered.status !== 0) throw new Error(rendered.stderr || 'Could not render exported PDF');
+  const pdfScan = spawnSync(python, ['-c', 'from PIL import Image; from pyzbar.pyzbar import decode; import sys; assert any(x.data.decode()=="https://example.com/contact" for x in decode(Image.open(sys.argv[1]))), "PDF QR did not decode"', join(folder, 'pdf-back.png')], { encoding: 'utf8' });
+  if (pdfScan.status !== 0) throw new Error(pdfScan.stderr || 'PDF QR did not decode');
+  console.log('PASS: offscreen card capture and two-page CMYK PDF');
+} finally { await browser.close(); }

@@ -7,6 +7,8 @@ import math
 import numpy as np
 import segno
 from PIL import Image, ImageColor, ImageDraw
+from app.engine.vector_canvas import VectorDraw
+from app.engine.qr_matrix import get_reserved_pattern_mask
 
 
 QUIET_ZONE_MODULES = 4
@@ -329,6 +331,7 @@ def render_qr_mask_tile(
     eye_frame_style: str | None = None,
     eye_ball_style: str | None = None,
     module_gap: float = 0.0,
+    record_vector: bool = False,
 ) -> Image.Image:
     """Render a grayscale QR mask: black modules at 0, quiet field at 255."""
     if module_px < 1:
@@ -356,12 +359,13 @@ def render_qr_mask_tile(
     else:
         effective_eye_ball = "square"
 
+    effective_eye_frame = {"rounded_octagon": "octagon", "thick_circular": "thick_circle"}.get(effective_eye_frame, effective_eye_frame)
     complete_matrix = qr.with_quiet_zone()
     height, width = complete_matrix.shape
     scale = antialias_scale if antialias else 1
     side = height * module_px
     canvas = Image.new("L", (side * scale, side * scale), 255)
-    draw = ImageDraw.Draw(canvas)
+    draw = VectorDraw(canvas) if record_vector else ImageDraw.Draw(canvas)
     quiet = qr.quiet_zone_modules
     symbol = qr.symbol_modules
     unit = module_px * scale
@@ -404,6 +408,14 @@ def render_qr_mask_tile(
                     module_px=module_px,
                 )
 
+    # Restore all non-finder functional cells as full-size squares, including light cells.
+    reserved = get_reserved_pattern_mask(qr.version)
+    for r in range(symbol):
+        for c in range(symbol):
+            if reserved[r, c] and not is_in_any_finder_box(r + quiet, c + quiet):
+                x, y = (c + quiet) * unit, (r + quiet) * unit
+                draw.rectangle((x, y, x + unit - 1, y + unit - 1), fill=0 if qr.matrix[r, c] else 255)
+
     # 2. Render the 3 Finder Patterns (Frame + Ball) independently
     for fr, fc in finder_origins:
         fx0 = fc * unit
@@ -413,9 +425,10 @@ def render_qr_mask_tile(
         # Draw inner 3x3 eyeball
         draw_eye_ball(draw, fx0, fy0, unit, effective_eye_ball)
 
-    if scale == 1:
-        return canvas
-    return canvas.resize((side, side), Image.Resampling.LANCZOS)
+    result = canvas if scale == 1 else canvas.resize((side, side), Image.Resampling.LANCZOS)
+    if record_vector:
+        result.info["vector_parts"] = f'<g transform="scale({1/scale})">' + "".join(draw.parts) + "</g>"
+    return result
 
 
 def render_qr_tile(
@@ -434,10 +447,10 @@ def render_qr_tile(
     eye_frame_style: str | None = None,
     eye_ball_style: str | None = None,
     module_gap: float = 0.0,
+    transparent_background: bool = False,
 ) -> Image.Image:
     """Render a colored QR tile while preserving the grayscale module coverage."""
-    mask = np.asarray(
-        render_qr_mask_tile(
+    mask_image = render_qr_mask_tile(
             qr,
             module_px,
             style,
@@ -450,11 +463,28 @@ def render_qr_tile(
             eye_frame_style=eye_frame_style,
             eye_ball_style=eye_ball_style,
             module_gap=module_gap,
-        ),
-        dtype=np.uint8,
-    )
+            record_vector=True,
+        )
+    mask = np.asarray(mask_image, dtype=np.uint8)
     fg = np.asarray(color_rgb(foreground), dtype=np.float32)
     bg = np.asarray(color_rgb(background), dtype=np.float32)
     dark = (255 - mask.astype(np.float32))[..., None] / 255.0
     pixels = np.rint(bg + (fg - bg) * dark).clip(0, 255).astype(np.uint8)
-    return Image.fromarray(pixels, mode="RGB")
+    if transparent_background:
+        image = Image.new("RGBA", mask_image.size, (*color_rgb(foreground), 0))
+        image.putalpha(Image.fromarray(255 - mask, mode="L"))
+        # Preserve exact alpha in SVG/PDF too; luminance-mask support differs
+        # between SVG renderers, so embed this transparent functional region.
+        from app.engine.vector_canvas import raster_element
+        alpha_mask = Image.new("RGBA", image.size, "white")
+        alpha_mask.putalpha(image.getchannel("A"))
+        image.info["vector_parts"] = (
+            f'<defs><mask id="functional-ink" maskUnits="userSpaceOnUse" x="0" y="0" width="{image.width}" height="{image.height}">'
+            f'{raster_element(alpha_mask)}</mask></defs>'
+            f'<rect width="{image.width}" height="{image.height}" fill="{foreground}" mask="url(#functional-ink)"/>'
+        )
+        return image
+    image = Image.fromarray(pixels, mode="RGB")
+    parts = mask_image.info["vector_parts"].replace("#000000", foreground).replace("#ffffff", background)
+    image.info["vector_parts"] = f'<rect width="{image.width}" height="{image.height}" fill="{background}"/>' + parts
+    return image

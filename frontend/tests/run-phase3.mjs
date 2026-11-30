@@ -1,0 +1,10 @@
+import { build } from 'esbuild';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const result=await build({entryPoints:['tests/phase3.test.ts'],bundle:true,platform:'node',format:'esm',write:false});
+const folder=await mkdtemp(join(tmpdir(),'qrstudio-phase3-tests-'));
+const path=join(folder,'contracts.mjs');
+await writeFile(path,result.outputFiles[0].text);
+await import(pathToFileURL(path).href);

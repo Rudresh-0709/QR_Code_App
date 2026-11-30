@@ -2,7 +2,9 @@
   "note": "V6 task changes to these existing files are authorized by the user request. Initial and current hashes are recorded; app/engine/art.py remains actively edited during validation.",
   "actively_edited": [
     "app/engine/art.py",
-    "app/main.py"
+    "app/main.py",
+    "app/engine/verify.py",
+    ".gitignore"
   ],
   "files": {
     "app/engine/art.py": {
@@ -56,6 +58,10 @@
     "tests/test_qr_matrix.py": {
       "initial_sha256": "0e7303264f4593732bb11adef6355a84fb77f2a768326f4a30e25a9d0f8e793a",
       "observed_sha256": "366de27fb23e5e5861bd1f993aa90c138e17af9a408b87a02e31f1d25b3b370d"
+    },
+    "requirements.txt": {
+      "initial_sha256": "3f0a7ce8a011c1d8e7ef58ea2b6e58b56d2f9eb798ae053d64d8d160e0310e5e",
+      "observed_sha256": "648007276f22ea987a7d1e9572745244786d326463339181a28cbe1b569ce058"
     }
   }
 }

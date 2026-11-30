@@ -6,12 +6,25 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/run.mjs",
+    "test:browser": "node tests/run-hook-browser.mjs",
+    "test:phase3": "node --test tests/run-phase3.mjs",
+    "test:bridge": "node --test tests/run-bridge.mjs",
+    "test:cards": "node --test tests/run-card.mjs",
+    "test:phase3:browser": "node tests/run-phase3-browser.mjs"
   },
   "dependencies": {
+    "@types/qrcode": "^1.5.6",
+    "clsx": "^2.1.1",
+    "framer-motion": "^14.9.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.453.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",

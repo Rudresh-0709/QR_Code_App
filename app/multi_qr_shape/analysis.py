@@ -141,9 +141,9 @@ class ShapeAnalyzer:
 
         # 3. Distance transform for inscribed squares and thickness
         # Chebyshev distance (cv2.DIST_C): dist_c[y, x] = r means a square of side (2r - 1) fits inside
-        dist_c = cv2.distanceTransform(binary, cv2.DIST_C, 3)
+        dist_c = cv2.distanceTransform(np.pad(binary, 1, constant_values=0), cv2.DIST_C, 3)[1:-1, 1:-1]
         # Euclidean distance for boundary clearance and smooth curvature
-        dist_l2 = cv2.distanceTransform(binary, cv2.DIST_L2, 5)
+        dist_l2 = cv2.distanceTransform(np.pad(binary, 1, constant_values=0), cv2.DIST_L2, 5)[1:-1, 1:-1]
 
         max_c = float(np.max(dist_c))
         max_idx = np.unravel_index(np.argmax(dist_c), dist_c.shape)

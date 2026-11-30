@@ -10,6 +10,7 @@ _MODES = {
     "seamless_tiled_fill",
     "seamless_staggered_fill",
     "scaled_density_variants",
+    "fitted_single_qr",
     # Previous release names remain accepted and now use clipped tiling.
     "strict_scan_mode",
     "dense_visual_mode",
@@ -76,6 +77,16 @@ class ShapeQRConfig:
     scan_optimization_enabled: bool = True
     auto_functional_region: bool = True
     skip_scan_validation: bool = False
+    # Fitted Single QR Controls
+    fit_position_x: float = 0.50
+    fit_position_y: float = 0.50
+    fit_scale: float = 0.60
+    fit_quiet_zone: int = 4
+    filler_density: float = 0.45
+    filler_opacity: float = 0.85
+    auto_remove_background: bool = False
+    invert_silhouette: bool = False
+    tight_border: bool = False
 
     def __post_init__(self) -> None:
         if not self.payload:
@@ -121,6 +132,18 @@ class ShapeQRConfig:
                 raise ValueError("output_resolution must be positive.")
         elif len(self.output_resolution) != 2 or min(self.output_resolution) < 1:
             raise ValueError("output_resolution must be a positive width or (width, height) pair.")
+        if not 0.0 <= self.fit_position_x <= 1.0:
+            raise ValueError("fit_position_x must be between 0.0 and 1.0.")
+        if not 0.0 <= self.fit_position_y <= 1.0:
+            raise ValueError("fit_position_y must be between 0.0 and 1.0.")
+        if not 0.05 <= self.fit_scale <= 1.5:
+            raise ValueError("fit_scale must be between 0.05 and 1.5.")
+        if not 0 <= self.fit_quiet_zone <= 16:
+            raise ValueError("fit_quiet_zone must be between 0 and 16.")
+        if not 0.0 <= self.filler_density <= 1.0:
+            raise ValueError("filler_density must be between 0.0 and 1.0.")
+        if not 0.0 <= self.filler_opacity <= 1.0:
+            raise ValueError("filler_opacity must be between 0.0 and 1.0.")
 
     @property
     def normalized_error_correction(self) -> str:
@@ -256,6 +279,9 @@ class MultiQRReport:
     shape_analysis: dict[str, Any] = field(default_factory=dict)
     reported_adjustments: list[str] = field(default_factory=list)
     limitations: list[str] = field(default_factory=list)
+
+    validation: dict[str, Any] = field(default_factory=dict)
+    functional_render_settings: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

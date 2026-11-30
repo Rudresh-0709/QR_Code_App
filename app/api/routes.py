@@ -33,6 +33,8 @@ def health_check():
 async def generate_qr(
     logo: UploadFile = File(..., description="Logo image file (PNG, JPG, WEBP, or SVG)"),
     payload_mode: str = Form("url", description="'url' (recommended default) or 'vcard'"),
+    content_type: str = Form("url"),
+    payload_json: Optional[str] = Form(None),
     url: Optional[str] = Form("https://example.com/c/abc123", description="Short URL to encode"),
     first_name: Optional[str] = Form(None),
     last_name: Optional[str] = Form(None),
@@ -89,8 +91,14 @@ async def generate_qr(
     else:
         # Default: Short URL mode
         if not url or not url.strip():
-            url = "https://example.com/c/abc123"
+            raise HTTPException(400, "URL cannot be empty.")
         content_text = url.strip()
+    if payload_json:
+        from app.engine.payload_builders import format_payload
+        try:
+            content_text = format_payload(content_type, json.loads(payload_json))
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(400, f"Invalid structured payload: {exc}")
     if token_mode not in ("fixed", "steered"):
         raise HTTPException(status_code=400, detail="token_mode must be 'fixed' or 'steered'.")
     if not 1 <= token_length <= 32:
@@ -208,6 +216,8 @@ async def generate_qr(
             )
             warning_msg = f"{warning_msg} | {ver_warn}" if warning_msg else ver_warn
 
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Engine composition failed: {str(e)}")
 
@@ -218,6 +228,7 @@ async def generate_qr(
 
     metadata = {
         "scannable": verification.scannable,
+        "validation": verification.to_dict(),
         "decoded_text": verification.decoded_text,
         "squint_iou": round(shape_vis, 3),
         "shape_visibility": round(shape_vis, 3),

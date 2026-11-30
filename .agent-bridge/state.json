@@ -1,0 +1,143 @@
+{
+  "version": "0.1.0",
+  "project": "C:\\Users\\chauh\\Documents\\antigravity\\focused-bell",
+  "next_number": 3,
+  "auto_review": true,
+  "max_revisions": 2,
+  "codex_model": "",
+  "task": {
+    "id": "TASK-0002",
+    "title": "Read-only Antigravity smoke test",
+    "status": "host_inconclusive",
+    "revision": 0,
+    "task_file": ".agent-bridge\\tasks\\TASK-0002-r0.md",
+    "report_file": ".agent-bridge\\host-jobs\\0d19b0a40221474cba8abeb198692d08\\round-1-implementation.md",
+    "review_file": ".agent-bridge\\host-jobs\\0d19b0a40221474cba8abeb198692d08\\round-1-review.md",
+    "created_at": "2026-10-25T20:14:37+00:00",
+    "started_git_status": null,
+    "host_job_id": "0d19b0a40221474cba8abeb198692d08",
+    "approved_sha256": "f5bd37edfdf9b9cf199fdfce1c094e20b8f193f2874debad9a36ed41611d188d",
+    "approved_at": "2026-10-25T20:15:29+00:00"
+  },
+  "history": [
+    {
+      "at": "2026-10-25T13:34:17+00:00",
+      "message": "Created TASK-0001 as draft"
+    },
+    {
+      "at": "2026-10-25T13:35:32+00:00",
+      "message": "Human approved TASK-0001 revision 0"
+    },
+    {
+      "at": "2026-10-25T14:42:19+00:00",
+      "message": "Human adjusted bridge configuration"
+    },
+    {
+      "at": "2026-10-25T14:42:20+00:00",
+      "message": "Human approved TASK-0001 revision 0"
+    },
+    {
+      "at": "2026-10-25T14:52:44+00:00",
+      "message": "Human cancelled queued dispatch 27bc50a36c164c72809a16f923874c91; no retry"
+    },
+    {
+      "at": "2026-10-25T15:02:44+00:00",
+      "message": "Human adjusted bridge configuration"
+    },
+    {
+      "at": "2026-10-25T15:08:04+00:00",
+      "message": "Human adjusted bridge configuration"
+    },
+    {
+      "at": "2026-10-25T15:14:14+00:00",
+      "message": "Human approved TASK-0001 revision 0"
+    },
+    {
+      "at": "2026-10-25T15:15:16+00:00",
+      "message": "Antigravity CLI finished: dispatch_failed; no automatic revision or retry"
+    },
+    {
+      "at": "2026-10-25T16:16:35+00:00",
+      "message": "Human approved TASK-0001 hash c226af80c6948e4da2cf25f6bac607225cef9480f9250b6681e2d18dc249efa0 for 2 total implementation rounds"
+    },
+    {
+      "at": "2026-10-25T16:16:36+00:00",
+      "message": "Host job f9f52675f9e14cb69c0719576ae9d594: host_running"
+    },
+    {
+      "at": "2026-10-25T16:17:18+00:00",
+      "message": "Host job f9f52675f9e14cb69c0719576ae9d594: host_failed"
+    },
+    {
+      "at": "2026-10-25T16:24:48+00:00",
+      "message": "Human approved TASK-0001 hash c226af80c6948e4da2cf25f6bac607225cef9480f9250b6681e2d18dc249efa0 for 2 total implementation rounds"
+    },
+    {
+      "at": "2026-10-25T16:24:48+00:00",
+      "message": "Host job 10e9719e04ea4b2091adfdd4be4e4c43: host_running"
+    },
+    {
+      "at": "2026-10-25T16:40:03+00:00",
+      "message": "Host job 10e9719e04ea4b2091adfdd4be4e4c43: host_failed"
+    },
+    {
+      "at": "2026-10-25T17:50:14+00:00",
+      "message": "Human approved TASK-0001 hash c226af80c6948e4da2cf25f6bac607225cef9480f9250b6681e2d18dc249efa0 for 2 total implementation rounds"
+    },
+    {
+      "at": "2026-10-25T17:50:15+00:00",
+      "message": "Host job 6d65dbccbe314c18b254b0a7def8412e: host_running"
+    },
+    {
+      "at": "2026-10-25T17:52:11+00:00",
+      "message": "Host job 6d65dbccbe314c18b254b0a7def8412e: host_failed"
+    },
+    {
+      "at": "2026-10-25T18:08:41+00:00",
+      "message": "Human approved TASK-0001 hash c226af80c6948e4da2cf25f6bac607225cef9480f9250b6681e2d18dc249efa0 for 2 total implementation rounds"
+    },
+    {
+      "at": "2026-10-25T18:08:42+00:00",
+      "message": "Host job de1b95609ffe4604a29c2187720ee5d5: host_running"
+    },
+    {
+      "at": "2026-10-25T18:11:17+00:00",
+      "message": "Host job de1b95609ffe4604a29c2187720ee5d5: host_failed"
+    },
+    {
+      "at": "2026-10-25T19:10:28+00:00",
+      "message": "Human approved TASK-0001 hash c226af80c6948e4da2cf25f6bac607225cef9480f9250b6681e2d18dc249efa0 for 2 total implementation rounds"
+    },
+    {
+      "at": "2026-10-25T19:10:28+00:00",
+      "message": "Host job fc86e9ca69f0495f9f27127c416516f5: host_running"
+    },
+    {
+      "at": "2026-10-25T19:25:38+00:00",
+      "message": "Host job fc86e9ca69f0495f9f27127c416516f5: host_failed"
+    },
+    {
+      "at": "2026-10-25T20:14:37+00:00",
+      "message": "Host drafted TASK-0002; human plan approval required"
+    },
+    {
+      "at": "2026-10-25T20:15:29+00:00",
+      "message": "Human approved TASK-0002 hash f5bd37edfdf9b9cf199fdfce1c094e20b8f193f2874debad9a36ed41611d188d for 2 total implementation rounds"
+    },
+    {
+      "at": "2026-10-25T20:15:29+00:00",
+      "message": "Host job 0d19b0a40221474cba8abeb198692d08: host_running"
+    },
+    {
+      "at": "2026-10-25T20:16:10+00:00",
+      "message": "Host job 0d19b0a40221474cba8abeb198692d08: host_review_running"
+    },
+    {
+      "at": "2026-10-25T20:16:59+00:00",
+      "message": "Host job 0d19b0a40221474cba8abeb198692d08: host_inconclusive"
+    }
+  ],
+  "updated_at": "2026-10-25T20:16:59+00:00",
+  "auto_dispatch": true,
+  "agy_path": "C:\\Users\\chauh\\AppData\\Local\\agy\\bin\\agy.exe"
+}

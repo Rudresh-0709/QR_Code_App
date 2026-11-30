@@ -1,11 +1,114 @@
-export type FillMode = 'seamless_tiled_fill' | 'seamless_staggered_fill' | 'scaled_density_variants';
+export type FillMode = 'seamless_tiled_fill' | 'seamless_staggered_fill' | 'scaled_density_variants' | 'fitted_single_qr';
 export type GenerationMode = 'artistic' | 'balanced' | 'scan_priority';
 export type RegionColorMode = 'vertical_gradient' | 'upper_lower';
 export type ModuleStyle = 'rounded' | 'square';
 export type ArtisticModuleStyle = 'square' | 'rounded' | 'soft_rounded' | 'extra_rounded' | 'dots' | 'classy';
 export type FinderPatternStyle = 'square' | 'rounded' | 'circular';
-export type DownloadFormat = 'png' | 'jpeg' | 'webp' | 'svg';
+export type DownloadFormat = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf';
 export type PayloadMode = 'url' | 'vcard';
+
+export type StudioMode = 'center_logo' | 'shape_silhouette' | 'classic_styled';
+export type ContentType = 'url' | 'vcard' | 'wifi' | 'whatsapp' | 'email' | 'phone' | 'sms' | 'text' | (string & {});
+export type CenterStylePreset = 'badge' | 'watermark_dots';
+export type LogoShape = 'circle' | 'rounded_rect' | 'square' | 'raw';
+export type CTAFrameStyle = 'none' | 'bottom_badge' | 'top_ribbon' | 'minimal_box' | 'phone_frame';
+
+export interface WiFiData {
+  ssid: string;
+  encryption: 'WPA' | 'WEP' | 'nopass';
+  password?: string;
+  hidden?: boolean;
+}
+
+export interface WhatsAppData {
+  phone: string;
+  message?: string;
+}
+
+export interface EmailData {
+  email: string;
+  subject?: string;
+  body?: string;
+}
+
+export interface SMSData {
+  phone: string;
+  message?: string;
+}
+
+export interface CenterLogoConfig {
+  centerStyle: CenterStylePreset;
+  logoShape: LogoShape;
+  logoSizeRatio: number; // 0.15 - 0.35
+  logoPaddingModules: number; // 0.0 - 4.0
+  logoBorderColor?: string;
+  logoBorderWidthPx?: number;
+  moduleScale: number; // 0.20 - 1.0
+  trimPadding?: boolean;
+  fitMode?: 'contain' | 'crop';
+  clipArtwork?: boolean;
+  qrVersion?: number;
+}
+
+export interface CTAFrameConfig {
+  frameStyle: CTAFrameStyle;
+  ctaText: string;
+  ctaTextColor: string;
+  ctaFrameBgColor: string;
+}
+
+export interface DynamicQRItem {
+  id: number;
+  slug: string;
+  title: string;
+  content_type?: string;
+  destination_url: string;
+  content_data?: any;
+  short_url: string;
+  tier: 'free' | 'pro';
+  is_active: boolean;
+  total_scans: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnalyticsBreakdown {
+  name: string;
+  count: number;
+  percentage: number;
+}
+
+export interface ScanTimelinePoint {
+  date: string;
+  scans: number;
+}
+
+export interface RecentScanRecord {
+  id: number;
+  scanned_at: string;
+  device_type: string;
+  os: string;
+  browser: string;
+  country: string;
+  city: string;
+}
+
+export interface DynamicAnalyticsData {
+  slug: string;
+  title: string;
+  destination_url: string;
+  tier: string;
+  is_active: boolean;
+  created_at: string;
+  total_scans: number;
+  unique_scans: number;
+  daily_timeline: ScanTimelinePoint[];
+  devices: AnalyticsBreakdown[];
+  operating_systems: AnalyticsBreakdown[];
+  browsers: AnalyticsBreakdown[];
+  top_countries: AnalyticsBreakdown[];
+  recent_scans: RecentScanRecord[];
+}
 
 export interface VCardContactData {
   firstName: string;
@@ -30,7 +133,9 @@ export type BodyShapeStyle =
   | 'classy'
   | 'classy_rounded'
   | 'organic'
-  | 'mosaic';
+  | 'mosaic'
+  | 'star'
+  | 'fluid_organic';
 
 export type EyeFrameStyle =
   | 'square'
@@ -122,6 +227,57 @@ export interface QRLogoConfig {
   originalColorBrightness: number;
   originalColorContrast: number;
   originalColorSmoothing: number;
+
+  // SaaS Studio & Center Logo Additions
+  studioMode?: StudioMode;
+  contentType?: ContentType;
+  contentData?: import("./content").ContentData;
+  errorCorrection?: "L" | "M" | "Q" | "H";
+  isDynamic?: boolean;
+  dynamicSlug?: string;
+  dynamicTitle?: string;
+  dynamicTier?: 'free' | 'pro';
+  dynamicShortUrl?: string;
+  dynamicContentKey?: string;
+  dynamicScans?: number;
+
+  // Short URL Bridge for vCard
+  useShortUrlBridge?: boolean;
+  bridgeId?: string;
+  bridgeShortUrl?: string;
+  bridgeError?: string | null;
+  wifiData?: WiFiData;
+  whatsappData?: WhatsAppData;
+  emailData?: EmailData;
+  smsData?: SMSData;
+  plainText?: string;
+  eyeFrameColor?: string;
+  eyeBallColor?: string;
+  centerLogoConfig?: CenterLogoConfig;
+  ctaFrameConfig?: CTAFrameConfig;
+
+  // Background Removal Middleware
+  autoRemoveBackground?: boolean;
+  removeBackgroundColor?: string;
+  backgroundColorTolerance?: number;
+  invertSilhouette?: boolean;
+
+  // Fitted Single QR Controls
+  fitPositionX?: number;
+  fitPositionY?: number;
+  fitScale?: number;
+  fitQuietZone?: number;
+  fillerDensity?: number;
+  fillerOpacity?: number;
+  tightBorder?: boolean;
+}
+
+export interface MaskPreviewResponse {
+  success: boolean;
+  detected_bg_color: string;
+  detected_bg_rgb: [number, number, number];
+  coverage_percent: number;
+  cleaned_image_base64: string;
 }
 
 export interface TileSizeLimits {
@@ -176,10 +332,27 @@ export interface MultiQRReport {
     error_correction: string;
   }>;
   shape_analysis?: Record<string, any>;
+  center_style?: string;
   reported_adjustments?: string[];
+  occluded_data_modules?: number;
+  total_data_modules?: number;
+  occlusion_percent?: number;
+  occlusion_is_recovery_budget?: false;
+  decoders_tested?: string[];
+  decoders_passed?: string[];
+  rotation_resilient?: boolean;
+  simulated_camera_scannable?: boolean;
+  requested_settings?: Record<string, any>;
+  applied_settings?: Record<string, any>;
+  svg_data?: string;
+  validation?: import("./content").ScanValidation;
+  scannable?: boolean;
 }
 
 export interface QRLogoGenerationResult {
+  artifact_id: string;
+  artifact_fingerprint: string;
+  artifact_expires_in: number;
   success: boolean;
   image_base64: string;
   debug_image_base64: string;

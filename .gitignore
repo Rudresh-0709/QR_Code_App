@@ -3,3 +3,17 @@ __pycache__/
 *.pyc
 .pytest_cache/
 node_modules/
+.worktrees/
+
+# Local database state (never commit a runtime database)
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets
+.env
+
+# Build output
+frontend/dist/
+netlify-deploy.zip

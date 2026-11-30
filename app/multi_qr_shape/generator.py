@@ -34,14 +34,21 @@ class MultiQRShapeGenerator:
         self.pattern_tiler = placement_engine or QRPatternTiler()
 
     def generate(self, logo: Image.Image, config: ShapeQRConfig) -> ShapeQRResult:
-        if config.color_mode == "original_image":
-            pass  # Spatial sampling automatically balances contrast for scannability
-        elif config.color_mode == "custom" and config.custom_color_type == "solid":
-            ensure_scanner_contrast(config.solid_color or config.foreground_color, config.background_color)
-        elif config.gradient_enabled:
-            ensure_gradient_contrast(config.gradient_colors, config.gradient_background_colors)
-        else:
-            ensure_scanner_contrast(config.foreground_color, config.background_color)
+        if config.mode == "fitted_single_qr":
+            from app.engine.fitted_qr import FittedQRGenerator
+            return FittedQRGenerator.generate(logo, config)
+        contrast_warnings = []
+        try:
+            if config.color_mode == "original_image":
+                pass  # Spatial sampling automatically balances contrast for scannability
+            elif config.color_mode == "custom" and config.custom_color_type == "solid":
+                ensure_scanner_contrast(config.solid_color or config.foreground_color, config.background_color)
+            elif config.gradient_enabled:
+                ensure_gradient_contrast(config.gradient_colors, config.gradient_background_colors)
+            else:
+                ensure_scanner_contrast(config.foreground_color, config.background_color)
+        except ValueError as exc:
+            contrast_warnings.append(f"Low contrast may make this QR difficult to scan: {exc}")
         source_coverage = ShapeMaskProcessor.extract_coverage(
             logo,
             alpha_threshold=config.alpha_threshold,
@@ -118,6 +125,7 @@ class MultiQRShapeGenerator:
                 eye_frame_style=config.eye_frame_style,
                 eye_ball_style=config.eye_ball_style,
                 module_gap=config.module_spacing_px,
+                transparent_background=config.transparent_background,
             )
             functional_placement_coords = (fp.x, fp.y)
             functional_box = fp.box
@@ -239,16 +247,16 @@ class MultiQRShapeGenerator:
         if getattr(config, "skip_scan_validation", False):
             from .validation import UniversalScanReport
             scan_report = UniversalScanReport(
-                scan_status="verified_full_image" if plan.can_fit_functional_qr else "not_performed",
-                whole_image_scannable=plan.can_fit_functional_qr,
-                crop_scannable=plan.can_fit_functional_qr,
+                scan_status="not_checked",
+                whole_image_scannable=False,
+                crop_scannable=False,
                 multiscale_scannable=False,
                 blur_resilient=False,
-                robustness_score=1.0 if plan.can_fit_functional_qr else 0.0,
-                decoders=validator.decoder_names,
-                conditions_tested=["fast_mode"],
-                successful_conditions=["fast_mode"] if plan.can_fit_functional_qr else [],
-                codes=[{"matched": plan.can_fit_functional_qr}],
+                robustness_score=0.0,
+                decoders=[],
+                conditions_tested=[],
+                successful_conditions=[],
+                codes=[],
             )
         else:
             candidate_boxes = [c.box for c in shape_analysis.candidate_regions]
@@ -304,9 +312,9 @@ class MultiQRShapeGenerator:
             overlap_count=count_placement_overlaps(placements),
             scan_scope="one unclipped base QR with universal rendered artwork validation",
             scan_status=scan_report.scan_status,
-            scan_attempted=max(1, len(scan_report.conditions_tested)),
-            scan_successful=max(1, len(scan_report.successful_conditions)) if (scan_report.whole_image_scannable or scan_report.crop_scannable) else 0,
-            scan_failed=0 if (scan_report.whole_image_scannable or scan_report.crop_scannable) else len(scan_report.conditions_tested),
+            scan_attempted=len(scan_report.conditions_tested),
+            scan_successful=len(scan_report.successful_conditions),
+            scan_failed=len(scan_report.conditions_tested) - len(scan_report.successful_conditions),
             decoder_names=scan_report.decoders,
             scan_codes=scan_report.codes,
             decorative_fill_enabled=config.use_decorative_fill,
@@ -324,6 +332,7 @@ class MultiQRShapeGenerator:
             shape_analysis=shape_analysis.to_dict(),
             reported_adjustments=plan.reported_adjustments,
         )
+        report.limitations.extend(contrast_warnings)
         if scan_report.scan_status == "not_performed" and not scan_report.decoders:
             report.limitations.append("No QR decoder is available; the scan check was not performed.")
         elif scan_report.scan_status == "unverified":
@@ -337,20 +346,42 @@ class MultiQRShapeGenerator:
                 "Decorative marks are optional visual filler only; they are not encoded QR codes."
             )
 
-        svg_data: str | None = None
-        try:
-            from .svg_export import generate_shape_qr_svg
-            svg_data = generate_shape_qr_svg(
-                silhouette,
-                placements,
-                qr,
-                config,
-                functional_placement=plan.functional_placement,
-                clearance_mask=plan.clearance_mask,
-                module_px=module_px,
-            )
-        except Exception:
-            svg_data = None
+        status = scan_report.scan_status
+        if status == "verified_full_image":
+            status = "software_checks_passed" if scan_report.robustness_score >= 0.8 else "limited_scan_reliability"
+        elif status == "verified_crop_only":
+            status = "limited_scan_reliability"
+        elif status == "unverified":
+            status = "scan_checks_failed"
+        elif status == "not_performed":
+            status = "validation_unavailable"
+        report.validation = {"status": status, "scannable": scan_report.whole_image_scannable,
+            "matches_expected": scan_report.whole_image_scannable,
+            "decoder_states": scan_report.decoder_states, "decoders_tested": scan_report.decoders,
+            "decoders_passed": [name for name, state in scan_report.decoder_states.items() if state == "passed"],
+            "robustness_score": scan_report.robustness_score, "robustness_performed": bool(scan_report.conditions_tested),
+            "physical_phone_guarantee": False}
+        if functional_qr_image is not None:
+            report.functional_render_settings = functional_qr_image.info.get("applied_settings", {})
+
+        # Preserve the exact decorative raster, with genuine shared QR geometry for the
+        # dedicated functional region. Complex image coloring/edge alpha stays embedded.
+        from app.engine.vector_canvas import compose_svg, raster_element
+        layer = image.copy()
+        parts = []
+        if functional_box is not None and functional_qr_image is not None:
+            fx, fy, fw, fh = functional_box
+            layer.paste((0, 0, 0, 0), (fx, fy, fx + fw, fy + fh))
+            vector = functional_qr_image.info.get("vector_parts")
+            if vector:
+                parts.append(f'<g transform="translate({fx} {fy})">{vector}</g>')
+            else:
+                parts.append(raster_element(functional_qr_image, fx, fy))
+        svg_data = compose_svg([raster_element(layer)] + parts, image.width, image.height)
+        if config.transparent_background:
+            report.limitations.append("SVG/PDF embed transparent QR artwork as raster to preserve exact alpha.")
+        else:
+            report.limitations.append("SVG/PDF embed decorative silhouette artwork as raster; only the functional QR is vector.")
 
         return ShapeQRResult(
             image=image,

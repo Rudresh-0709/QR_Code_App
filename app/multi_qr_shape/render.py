@@ -87,8 +87,13 @@ class MultiQRRenderer:
 
         if transparent_background:
             rgba = np.zeros((height, width, 4), dtype=np.uint8)
-            rgba[..., :3] = pixels
-            rgba[..., 3] = coverage
+            # Opacity follows QR ink as well as silhouette coverage, leaving light
+            # modules, finder holes and tile gaps transparent (without white fringes).
+            ink = 1.0 - np.asarray(pattern, dtype=np.float32) / 255.0
+            if decorative_mask is not None:
+                ink[decorative_mask] = 1.0
+            rgba[..., :3] = np.rint(dark_colors).clip(0, 255).astype(np.uint8)
+            rgba[..., 3] = np.rint(coverage.astype(np.float32) * ink).astype(np.uint8)
             base_img = Image.fromarray(rgba, mode="RGBA")
         else:
             canvas_background = np.asarray(ImageColor.getrgb(background)[:3], dtype=np.float32)

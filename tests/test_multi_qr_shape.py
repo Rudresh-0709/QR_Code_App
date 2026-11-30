@@ -170,7 +170,8 @@ def test_transparent_output_has_zero_alpha_outside_shape() -> None:
     assert result.image.mode == "RGBA"
     assert np.all(alpha[~result.silhouette_mask] == 0)
     inside_alpha = alpha[result.silhouette_mask]
-    assert np.all(inside_alpha > 0)
+    assert np.any(inside_alpha == 0)
+    assert np.any(inside_alpha == 255)
     assert np.all(inside_alpha <= 255)
     assert np.any(inside_alpha < 255)
 

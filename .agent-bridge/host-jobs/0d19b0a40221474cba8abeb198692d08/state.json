@@ -1,0 +1,25 @@
+{
+  "job_id": "0d19b0a40221474cba8abeb198692d08",
+  "project_id": "qr-studio",
+  "task_id": "TASK-0002",
+  "status": "inconclusive",
+  "round": 1,
+  "max_rounds": 2,
+  "execution_policy": "unrestricted",
+  "approved_sha256": "f5bd37edfdf9b9cf199fdfce1c094e20b8f193f2874debad9a36ed41611d188d",
+  "approved_at": "2026-10-25T20:15:29+00:00",
+  "started_at": "2026-10-25T20:15:29+00:00",
+  "finished_at": "2026-10-25T20:16:59+00:00",
+  "error": null,
+  "history": [
+    {
+      "round": 1,
+      "verdict": "INCONCLUSIVE",
+      "at": "2026-10-25T20:16:59+00:00"
+    }
+  ],
+  "baseline_git_status": " M app/main.py\n D frontend/dist/assets/index-P1RIxfi_.css\n D frontend/dist/assets/index-cBc7YqPc.js\n M frontend/dist/index.html\n M frontend/index.html\n M frontend/src/components/CTAFrameSettings.tsx\n M frontend/src/components/CenterLogoSettings.tsx\n M frontend/src/components/ColorModeSelector.tsx\n M frontend/src/components/ContentTypeSelector.tsx\n M frontend/src/components/ModeSelector.tsx\n M frontend/src/components/PayloadForms.tsx\n M frontend/src/components/QRCodeLogoForm.tsx\n M frontend/src/components/QRCodeLogoPreview.tsx\n M frontend/src/components/QRCodeLogoSettings.tsx\n M frontend/src/components/VCardForm.tsx\n M frontend/src/hooks/useGenerateQRCodeLogo.ts\n M frontend/src/index.css\n M frontend/src/pages/QRCodeLogoPage.tsx\n M frontend/src/services/qrLogoApi.ts\n M frontend/src/types/qrLogo.ts\n M frontend/src/utils/payload.ts\n M frontend/tailwind.config.js\n?? .agent-bridge/\n?? .agents/\n?? app/api/dynamic_routes.py\n?? app/api/redirect_routes.py\n?? app/db/\n?? app/services/\n?? baseline-test.png\n?? data/\n?? frontend/dist/assets/index-BACAfK2W.css\n?? frontend/dist/assets/index-Cn55ek0e.js\n?? frontend/dist/banana-swirl-hd-2k.png\n?? frontend/dist/banana-swirl-hd.png\n?? frontend/dist/doodle-bg-sketches.png\n?? frontend/dist/doodle-bg.png\n?? frontend/dist/doodle-bg.svg\n?? frontend/dist/doodle_connected_hero_top.png\n?? frontend/dist/doodle_connected_section_bottom.png\n?? frontend/dist/doodle_connected_section_middle.png\n?? frontend/dist/doodle_reference_hd.png\n?? frontend/dist/doodle_wallpaper_tile.png\n?? frontend/dist/doodle_wallpaper_tile_2k.png\n?? frontend/public/\n?? frontend/src/assets/\n?? frontend/src/components/DoodleBackground.tsx\n?? frontend/src/components/DynamicQRManager.tsx\n?? frontend/src/components/NotchedPanel.tsx\n?? install_agent_bridge_host_v0_3.py\n?? screenshot.png\n?? screenshot_banana_bg.png\n?? screenshot_doodle_seamless.png\n?? screenshot_foreground_mobile.png\n?? screenshot_foreground_redesign.png\n?? screenshot_mobile.png\n?? screenshot_mobile_seamless.png\n?? screenshots/\n?? scripts/\n?? tests/test_dynamic_qr.py\n?? update_agent_bridge_host_v0_3_1.py\n?? update_agent_bridge_host_v0_3_2.py\n?? update_agent_bridge_v0_2.py\n?? update_agent_bridge_v0_2_1.py\n",
+  "baseline_diff_file": ".agent-bridge\\host-jobs\\0d19b0a40221474cba8abeb198692d08\\baseline-tracked.diff",
+  "report_file": ".agent-bridge\\host-jobs\\0d19b0a40221474cba8abeb198692d08\\round-1-implementation.md",
+  "review_file": ".agent-bridge\\host-jobs\\0d19b0a40221474cba8abeb198692d08\\round-1-review.md"
+}
